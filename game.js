@@ -358,20 +358,20 @@ function renderPackFlow() {
     return;
   }
 
-  if (packFlow.phase === 'tear') {
-    step.textContent = 'OPEN THE PACK';
-    visual.classList.remove('is-tearing');
+  if (packFlow.phase === 'tear' || packFlow.phase === 'tearing') {
+    step.textContent = packFlow.phase === 'tearing' ? 'OPENING...' : 'OPEN THE PACK';
+    visual.classList.toggle('is-tearing', packFlow.phase === 'tearing');
     visual.innerHTML = `<div class="pack-tear-stage" data-pack-gesture>
       ${packGraphic()}
       <span class="pack-tear-seam"></span>
-      <button class="pack-tear-handle" type="button" data-pack-tear>↓ ここを引っ張る</button>
+      <button class="pack-tear-handle" type="button" data-pack-tear ${packFlow.phase === 'tearing' ? 'disabled' : ''}>↓ ここを引っ張る</button>
       <span class="pack-tear-hint">上部の切り取り線を下へスワイプ</span>
     </div>`;
-    instruction.textContent = 'パックの上部を下へスワイプして開封！';
+    instruction.textContent = packFlow.phase === 'tearing' ? 'パックを開封中…' : 'パックの上部を下へスワイプして開封！';
     progress.innerHTML = '';
     result.innerHTML = '';
-    action.textContent = 'タップして開封';
-    action.disabled = false;
+    action.textContent = packFlow.phase === 'tearing' ? '開封中…' : 'タップして開封';
+    action.disabled = packFlow.phase === 'tearing';
     return;
   }
 
