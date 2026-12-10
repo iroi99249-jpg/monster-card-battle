@@ -960,19 +960,26 @@ body.in-battle #screen-battle{max-width:none;width:100%;margin:0}
 
 /* ===== 没入開封シーン（tear〜complete） =====
    ヘッダー・タブ・見出し・大きなボタンを消し、パック／カードだけが主役。
-   背景はプレイマット色ベタ＋控えめなスポットライトのみ。 */
+   背景はプレイマット色ベタ＋控えめなスポットライトのみ。
+   重要: シーンの全ルールは #screen-pack .pack-visual.scene-mode を起点にし、
+   既存のID付きルール（#screen-pack .pack3d-large 等）に詳細度で勝つ。
+   寸法は --pack-w / --card-w（vw/dvh基準）から calc() で比例計算する。
+   コンテナクエリ単位は使わない（コンテナ未成立時のフォールバック事故防止）。 */
 .pack-foil{display:none}
 body.in-pack-scene{overflow:hidden}
 body.in-pack-scene #topbar,
 body.in-pack-scene #bottom-nav{visibility:hidden}
-body.in-pack-scene #screen-pack .pack-visual{
-  position:fixed;inset:0;z-index:60;width:100%;height:100dvh;min-height:0;
+#screen-pack .pack-visual.scene-mode{
+  --pack-w:min(65vw,calc((100dvh - 190px)*.658),320px);
+  --card-w:min(61vw,calc((100dvh - 210px)*.72),260px);
+  position:fixed;inset:0;z-index:60;
+  width:100%;height:100dvh;min-height:0;max-height:none;max-width:none;margin:0;
   border:none;border-radius:0;padding:0;overflow:hidden;
   background:radial-gradient(ellipse 92% 56% at 50% 42%,#1e4754 0%,var(--mat) 58%,#0c222c 100%);
 }
-body.in-pack-scene #screen-pack .pack-visual::before,
-body.in-pack-scene #screen-pack .pack-visual::after{display:none}
-.pack-scene{
+#screen-pack .pack-visual.scene-mode::before,
+#screen-pack .pack-visual.scene-mode::after{display:none}
+#screen-pack .pack-visual.scene-mode .pack-scene{
   position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:calc(56px + env(safe-area-inset-top)) 16px calc(72px + env(safe-area-inset-bottom));
 }
@@ -1001,54 +1008,58 @@ body.in-pack-scene #screen-pack .pack-visual::after{display:none}
 .pack-scene-dots i.current{background:var(--yamabuki)}
 .pack-scene-dots i.done{background:#dcebef}
 
-/* 大きなパック: 画面幅の65%（375pxで約244px）。内部はcqwで比例拡大 */
-body.in-pack-scene .pack-tear-stage{flex:1;width:100%;--tilt-x:0deg;--tilt-y:0deg;--foil-x:50%}
-body.in-pack-scene .pack-tear-wrap{
-  width:min(65vw,calc((100dvh - 190px)*.658),320px);height:auto;aspect-ratio:158/240;
-  container-type:inline-size;cursor:pointer;outline-offset:6px;
+/* 大きなパック: 画面幅の65%（375pxで約244px）。内部は --pack-w で比例拡大 */
+#screen-pack .pack-visual.scene-mode .pack-tear-stage{flex:1;width:100%;--tilt-x:0deg;--tilt-y:0deg;--foil-x:50%}
+#screen-pack .pack-visual.scene-mode .pack-tear-wrap{
+  position:relative;width:var(--pack-w);height:calc(var(--pack-w)*240/158);
+  cursor:pointer;outline-offset:6px;
   transform:perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) rotate(-1deg);
 }
-.pack-scene.scene-enter .pack-tear-wrap{animation:packEnter .5s cubic-bezier(.2,.75,.3,1) both}
+#screen-pack .pack-visual.scene-mode .pack-scene.scene-enter .pack-tear-wrap{animation:packEnter .5s cubic-bezier(.2,.75,.3,1) both}
 @keyframes packEnter{from{transform:perspective(900px) translateY(26px) scale(.92) rotate(-1deg);opacity:0}to{transform:perspective(900px) rotate(-1deg);opacity:1}}
-body.in-pack-scene .pack-tear-stage.snapping .pack-tear-wrap{transition:transform .3s ease}
-body.in-pack-scene .pack-tear-wrap .pack-tear-body{
-  position:absolute;inset:0;width:100%;height:100%;
+#screen-pack .pack-visual.scene-mode .pack-tear-stage.snapping .pack-tear-wrap{transition:transform .3s ease}
+#screen-pack .pack-visual.scene-mode .pack-tear-wrap .pack-tear-body{
+  position:absolute;inset:0;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;
   transform:translate(calc(var(--tear-x) * .06),calc(var(--tear-progress) * 4px)) rotate(calc(var(--tear-rot) * .15));
+  transform-origin:center;
   box-shadow:0 24px 44px rgba(0,0,0,.42);
 }
-body.in-pack-scene .pack-tear-body .pack-band{left:-21.5cqw;bottom:53cqw;width:145.6cqw;height:21.5cqw}
-body.in-pack-scene .pack-tear-body .pack-foil{
+#screen-pack .pack-visual.scene-mode .pack-tear-body .pack-band{left:calc(var(--pack-w)*-.215);bottom:calc(var(--pack-w)*.53);width:calc(var(--pack-w)*1.456);height:calc(var(--pack-w)*.215)}
+#screen-pack .pack-visual.scene-mode .pack-tear-body .pack-foil{
   display:block;position:absolute;inset:0;z-index:2;pointer-events:none;
   background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.20) 48%,transparent 64%);
   background-size:250% 100%;background-position:var(--foil-x) 0;
 }
-body.in-pack-scene .pack-tear-body .pack3d-top{top:13.9cqw;left:10.1cqw;font-size:7.6cqw}
-body.in-pack-scene .pack-tear-body .pack3d-name{top:15.2cqw;right:10.1cqw;font-size:12.7cqw}
-body.in-pack-scene .pack-tear-body .pack3d-emblem{left:10.1cqw;bottom:65.8cqw;width:29.1cqw;height:29.1cqw}
-body.in-pack-scene .pack-tear-body .pack3d-emblem svg{width:15.2cqw;height:15.2cqw}
-body.in-pack-scene .pack-tear-body .pack3d-sub{left:10.1cqw;bottom:10.1cqw;font-size:7cqw}
+#screen-pack .pack-visual.scene-mode .pack-tear-body .pack3d-top{top:calc(var(--pack-w)*.139);left:calc(var(--pack-w)*.101);font-size:calc(var(--pack-w)*.076)}
+#screen-pack .pack-visual.scene-mode .pack-tear-body .pack3d-name{top:calc(var(--pack-w)*.152);right:calc(var(--pack-w)*.101);font-size:calc(var(--pack-w)*.127)}
+#screen-pack .pack-visual.scene-mode .pack-tear-body .pack3d-emblem{left:calc(var(--pack-w)*.101);bottom:calc(var(--pack-w)*.658);width:calc(var(--pack-w)*.291);height:calc(var(--pack-w)*.291)}
+#screen-pack .pack-visual.scene-mode .pack-tear-body .pack3d-emblem svg{width:calc(var(--pack-w)*.152);height:calc(var(--pack-w)*.152)}
+#screen-pack .pack-visual.scene-mode .pack-tear-body .pack3d-sub{left:calc(var(--pack-w)*.101);bottom:calc(var(--pack-w)*.101);font-size:calc(var(--pack-w)*.07)}
 /* 帯・裂け目・ミシン目もパック寸法に比例。初期状態は帯がぴったり重なる */
-body.in-pack-scene .pack-strip{height:24.1cqw;border-radius:3.8cqw 3.8cqw 0 0}
-body.in-pack-scene .pack-strip::before{height:6.3cqw}
-body.in-pack-scene .pack-rip{top:19cqw;height:calc(2.5cqw + var(--tear-progress) * 19cqw)}
-body.in-pack-scene .pack-rip svg{width:100cqw}
-body.in-pack-scene .pack-perf{top:23.4cqw}
-body.in-pack-scene .pack-stack-preview{top:2.5cqw;transform:translate(-50%,16.5cqw)}
-body.in-pack-scene .pack-stack-preview .pack-card-back.ghost{width:84cqw;height:116.5cqw}
-body.in-pack-scene #screen-pack .pack-visual.is-tearing .pack-stack-preview{transform:translate(-50%,-20cqw)}
-body.in-pack-scene .pack-tear-hint{display:none}
+#screen-pack .pack-visual.scene-mode .pack-strip{height:calc(var(--pack-w)*.241);border-radius:calc(var(--pack-w)*.038) calc(var(--pack-w)*.038) 0 0}
+#screen-pack .pack-visual.scene-mode .pack-strip::before{height:calc(var(--pack-w)*.063)}
+#screen-pack .pack-visual.scene-mode .pack-rip{top:calc(var(--pack-w)*.19);height:calc(var(--pack-w)*.025 + var(--tear-progress) * var(--pack-w) * .19)}
+#screen-pack .pack-visual.scene-mode .pack-rip svg{width:var(--pack-w)}
+#screen-pack .pack-visual.scene-mode .pack-perf{top:calc(var(--pack-w)*.234)}
+/* ゴースト束はパック幅の84%で、パックの内側に収まる */
+#screen-pack .pack-visual.scene-mode .pack-stack-preview{top:calc(var(--pack-w)*.025);transform:translate(-50%,calc(var(--pack-w)*.165))}
+#screen-pack .pack-visual.scene-mode .pack-stack-preview .pack-card-back.ghost{width:calc(var(--pack-w)*.84);height:calc(var(--pack-w)*1.165)}
+#screen-pack .pack-visual.scene-mode.is-tearing .pack-stack-preview{transform:translate(-50%,calc(var(--pack-w)*-.20));transition:transform .6s cubic-bezier(.2,.75,.3,1)}
+#screen-pack .pack-visual.scene-mode .pack-tear-hint{display:none}
+
+#screen-pack .pack-visual.scene-mode.is-tearing .pack-tear-body{transform:translateY(30px) rotate(3deg);opacity:.55;transition:transform .6s ease,opacity .6s ease}
 
 /* 大きなカード: 画面幅の61%（375pxで約229px・高さ約318px） */
-body.in-pack-scene .pack-reveal-stage{flex:1;width:100%}
-body.in-pack-scene .pack-reveal-stack{width:min(61vw,calc((100dvh - 210px)*.72),260px)}
-body.in-pack-scene .pack-card-back{box-shadow:0 24px 44px rgba(0,0,0,.42)}
-body.in-pack-scene .pack-reveal-front .card{box-shadow:0 24px 44px rgba(0,0,0,.42);font-size:clamp(13px,3.8vw,16px)}
+#screen-pack .pack-visual.scene-mode .pack-reveal-stage{flex:1;width:100%}
+#screen-pack .pack-visual.scene-mode .pack-reveal-stack{width:var(--card-w)}
+#screen-pack .pack-visual.scene-mode .pack-card-back{box-shadow:0 24px 44px rgba(0,0,0,.42)}
+#screen-pack .pack-visual.scene-mode .pack-reveal-front .card{box-shadow:0 24px 44px rgba(0,0,0,.42);font-size:clamp(13px,3.8vw,16px)}
 
 /* 完了も同シーン */
 .pack-complete-scene{display:flex;flex-direction:column;align-items:center;gap:18px;width:min(94vw,560px)}
 .pack-complete-title{margin:0;color:var(--paper);font-size:20px;font-weight:900;letter-spacing:.06em}
-body.in-pack-scene .pack-complete-grid{width:100%;gap:10px}
-body.in-pack-scene .pack-complete-grid .card{font-size:clamp(9px,2.6vw,12px);box-shadow:0 14px 28px rgba(0,0,0,.38)}
+#screen-pack .pack-visual.scene-mode .pack-complete-grid{width:100%;gap:10px}
+#screen-pack .pack-visual.scene-mode .pack-complete-grid .card{font-size:clamp(9px,2.6vw,12px);box-shadow:0 14px 28px rgba(0,0,0,.38)}
 .pack-complete-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:0}
 .pack-scene-btn{
   min-height:48px;padding:12px 18px;border-radius:10px;
@@ -1061,7 +1072,7 @@ body.in-pack-scene .pack-complete-grid .card{font-size:clamp(9px,2.6vw,12px);box
 
 @media(prefers-reduced-motion:reduce){
   .pack-scene.scene-enter,
-  .pack-scene.scene-enter .pack-tear-wrap{animation:none!important}
-  body.in-pack-scene .pack-tear-stage.snapping .pack-tear-wrap{transition:none!important}
+  #screen-pack .pack-visual.scene-mode .pack-scene.scene-enter .pack-tear-wrap{animation:none!important}
+  #screen-pack .pack-visual.scene-mode .pack-tear-stage.snapping .pack-tear-wrap{transition:none!important}
   .pack-scene-hint{transition:none!important}
 }

@@ -465,10 +465,17 @@ function renderPackFlow() {
   $('#pack-ticket-label').textContent = save.tickets;
   renderPackRates();
   if (rates) rates.classList.toggle('hidden', packFlow.phase !== 'idle');
-  // 開封中は没入シーン（全画面）。idleでは通常UIに戻る
+  // 開封中は没入シーン（全画面）。idleでは通常UIに戻る。
+  // 全画面化は #pack-visual 自体の scene-mode クラスで行い、bodyクラスは補助。
+  // 万一fixedが効かなくてもボタン等が覗かないよう、通常UIはhiddenにする。
   const inScene = packFlow.phase !== 'idle';
   document.body.classList.toggle('in-pack-scene', inScene && currentScreen === 'pack');
+  visual.classList.toggle('scene-mode', inScene);
   visual.classList.toggle('is-tearing', packFlow.phase === 'tearing');
+  for (const sel of ['.pack-page-heading', '.pack-step-row', '#pack-instruction', '#pack-progress', '#open-pack', '#pack-result']) {
+    const el = document.querySelector(`#screen-pack ${sel}`);
+    if (el) el.classList.toggle('hidden', inScene);
+  }
 
   if (packFlow.phase === 'idle') {
     step.textContent = 'パック選択';
