@@ -125,8 +125,8 @@ body.in-battle #screen-battle{height:100%;padding:0}
 }
 .pack3d-top{position:absolute;top:22px;left:16px;font-weight:900;letter-spacing:.34em;font-size:12px}
 .pack3d-name{
-  position:absolute;top:28px;right:16px;writing-mode:vertical-rl;z-index:2;
-  font-weight:900;font-size:24px;letter-spacing:.12em;line-height:1;
+  position:absolute;top:24px;right:16px;writing-mode:vertical-rl;z-index:2;
+  font-weight:900;font-size:20px;letter-spacing:.08em;line-height:1;
 }
 .pack3d-emblem{
   position:absolute;left:16px;bottom:104px;width:46px;height:46px;border-radius:50%;
