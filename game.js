@@ -132,6 +132,45 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const stageLabel = (c) => c.kind !== 'monster' ? (c.kind === 'support' ? 'サポート' : 'グッズ')
   : c.stage === 0 ? 'たね' : `${c.stage}進化`;
 
+// ---------- アイコン（インラインSVG線画。絵文字は使わない） ----------
+const ICON_PATHS = {
+  home: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  pack: '<rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M6 7h12"/><path d="m12 10 1 2.2 2.4.3-1.8 1.7.5 2.4L12 15.4l-2.1 1.2.5-2.4-1.8-1.7 2.4-.3z"/>',
+  collection: '<rect x="4" y="6" width="11" height="14" rx="1.5"/><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3H18a2 2 0 0 1 2 2v11a1.5 1.5 0 0 1-1.5 1.5H17"/>',
+  deck: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+  battle: '<path d="M5 4l11 11"/><path d="M19 4 8 15"/><path d="m13.5 17.5 5-5"/><path d="m5.5 12.5 5 5"/><path d="M16 15l3 3"/><path d="M8 15l-3 3"/>',
+  coin: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>',
+  ticket: '<path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z"/><path d="M14 6v2M14 11v2M14 16v2"/>',
+  none: '<circle cx="12" cy="12" r="6"/>',
+};
+function icon(name, cls = '') {
+  return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
+}
+// タイプアイコンは単純な図形のシルエット。cards.jsの絵文字データは描画に使わない
+const TYPE_ICON_PATHS = {
+  fire: 'M12 3c1 3-2 4.5-2 7a2.5 2.5 0 0 0 5 0c0-1-.5-2-1-2.7C16.5 9 18 11 18 13.5A6 6 0 0 1 6 13.5C6 9 10 7 12 3z',
+  water: 'M12 3.5c3 4 6 7.3 6 10.5a6 6 0 1 1-12 0C6 10.8 9 7.5 12 3.5z',
+  grass: 'M19 5C11 5 5.5 10 5 18.5 13.5 18 18.5 13 19 5z',
+  lightning: 'M13 2 5 13.5h5L9.5 22 19 10h-5.5z',
+  dark: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z',
+  colorless: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z',
+};
+function typeIcon(type, cls = '') {
+  const inner = type === 'psychic'
+    ? '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/>'
+    : `<path d="${TYPE_ICON_PATHS[type]}" fill="currentColor"/>`;
+  return `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+}
+// カードフレーム色（タイプ色を沈めた印刷物寄りの色）と淡い地色
+const TYPE_FRAME = {
+  fire: '#C24B33', water: '#1F6FA8', grass: '#3E7C4F', lightning: '#B97F16',
+  psychic: '#6D4C9F', dark: '#2E3A45', colorless: '#8A7D63',
+};
+const TYPE_TINT = {
+  fire: '#FAEDE8', water: '#E7F1F8', grass: '#EAF3EC', lightning: '#FBF3DF',
+  psychic: '#F0EAF7', dark: '#E8ECEF', colorless: '#F3EFE5',
+};
+
 function creatureSVG(card) {
   const [g1, g2] = TYPES[card.type].grad;
   const seed = [...card.id].reduce((a, ch) => a + ch.charCodeAt(0), 0);
@@ -206,9 +245,9 @@ function creatureSVG(card) {
 }
 
 function energyDots(cost, card) {
-  if (!cost) return '<span class="energy-dot plain" title="エネルギー不要">○</span>';
+  if (!cost) return `<span class="energy-dot plain" title="エネルギー不要">${icon('none')}</span>`;
   return Array.from({ length: cost }, () =>
-    `<span class="energy-dot">${TYPES[card.type].icon}</span>`).join('');
+    `<span class="energy-dot" style="background:${TYPE_FRAME[card.type]}">${typeIcon(card.type)}</span>`).join('');
 }
 
 function cardHTML(card, opts = {}) {
@@ -222,19 +261,19 @@ function cardHTML(card, opts = {}) {
   const hpNow = opts.hpNow != null ? opts.hpNow : card.hp;
   const hpCls = card.hp && hpNow <= card.hp * 0.3 ? ' hp-low' : '';
   const foot = card.kind === 'monster'
-    ? `<span>弱点 ${TYPES[card.weakness].icon}+20</span>
-       <span>にげる ${card.retreat ? '●'.repeat(card.retreat) : 'なし'}</span>
+    ? `<span class="foot-weak">弱点 <span class="weak-ico" style="color:${TYPE_FRAME[card.weakness]}">${typeIcon(card.weakness)}</span>+20</span>
+       <span class="foot-retreat">にげる ${card.retreat ? `<span class="retreat-dots">${'<i></i>'.repeat(card.retreat)}</span>` : 'なし'}</span>
        <span class="rarity-mark">${RARITIES[card.rarity].mark}</span>`
     : `<span>${stageLabel(card)}</span><span class="rarity-mark">${RARITIES[card.rarity].mark}</span>`;
   return `<button type="button" class="card ${size === 'full' ? '' : size} rarity-${card.rarity} ${opts.cls || ''} ${opts.silhouette ? 'silhouette' : ''}"
-      style="--frame:${t.grad[1]};--tint:${t.grad[0]}30;${opts.style || ''}" ${opts.attrs || ''}>
+      style="--frame:${TYPE_FRAME[card.type]};--tint:${TYPE_TINT[card.type]};${opts.style || ''}" ${opts.attrs || ''}>
     ${opts.owned != null ? `<span class="owned-badge">×${opts.owned}</span>` : ''}
     ${opts.isNew ? '<span class="new-badge">NEW</span>' : ''}
     <span class="card-head">
       <span class="stage-pill">${stageLabel(card)}</span>
       <span class="card-name">${esc(card.name)}</span>
       ${card.hp ? `<span class="card-hp${hpCls}"><span class="hp-label">HP</span>${Math.max(0, hpNow)}</span>` : ''}
-      <span class="type-ico">${t.icon}</span>
+      <span class="type-ico" style="color:${TYPE_FRAME[card.type]}">${typeIcon(card.type)}</span>
     </span>
     <span class="card-art">${creatureSVG(card)}</span>
     ${atk ? `<span class="card-attacks">${atk}</span>` : ''}
@@ -280,16 +319,16 @@ function renderHome() {
   refreshWallet();
   const kinds = Object.keys(save.collection).filter((id) => save.collection[id] > 0).length;
   $('#home-stats').innerHTML = `
-    <span class="stat-chip">📚 ${kinds}/40種</span>
-    <span class="stat-chip">🏆 ${save.record.win}勝 ${save.record.loss}敗</span>
-    <span class="stat-chip">🃏 デッキ${save.deck.length}枚</span>`;
+    <div class="stat-row"><span>コレクション</span><b>${kinds} / 40種</b></div>
+    <div class="stat-row"><span>戦績</span><b>${save.record.win}勝 ${save.record.loss}敗</b></div>
+    <div class="stat-row"><span>デッキ</span><b>${save.deck.length}枚</b></div>`;
 }
 
 // ---------- パック ----------
 function renderPack() {
   refreshWallet();
   $('#open-pack').disabled = save.tickets < 1;
-  $('#open-pack').textContent = save.tickets < 1 ? 'チケットが足りません' : '🎟️1枚で開ける';
+  $('#open-pack').innerHTML = save.tickets < 1 ? 'チケットが足りません' : `${icon('ticket')}チケット1枚で開ける`;
   const pct = (p) => `${Math.round(p * 100)}%`;
   $('#pack-rates').innerHTML = PACK_RATES.map((r, i) => {
     const parts = Object.entries(r).filter(([, p]) => p > 0)
@@ -334,15 +373,15 @@ function renderDeck() {
   const v = validateDeck(editingDeck, save.collection);
   $('#deck-count').textContent = editingDeck.length;
   const validEl = $('#deck-valid');
-  validEl.textContent = v.ok ? '✓ 対戦可能' : v.errors[0];
+  validEl.textContent = v.ok ? '対戦可能' : v.errors[0];
   validEl.className = v.ok ? 'ok' : 'ng';
   $('#energy-options').innerHTML = Object.entries(TYPES).map(([key, t]) =>
-    `<button class="chip ${editingEnergy === key ? 'active' : ''}" data-energy="${key}">${t.icon}${t.label}</button>`).join('');
+    `<button class="chip ${editingEnergy === key ? 'active' : ''}" data-energy="${key}"><span class="chip-ico" style="color:${TYPE_FRAME[key]}">${typeIcon(key)}</span>${t.label}</button>`).join('');
   const counts = {};
   for (const id of editingDeck) counts[id] = (counts[id] || 0) + 1;
   $('#deck-list').innerHTML = Object.entries(counts).map(([id, n]) => {
     const c = CARD_MAP[id];
-    return `<div class="deck-row"><span>${TYPES[c.type].icon} ${esc(c.name)} <span class="muted">(${stageLabel(c)})</span></span>
+    return `<div class="deck-row"><span class="deck-row-name"><span class="chip-ico" style="color:${TYPE_FRAME[c.type]}">${typeIcon(c.type)}</span>${esc(c.name)} <span class="muted">(${stageLabel(c)})</span></span>
       <span>×${n} <button data-deck-remove="${id}" aria-label="1枚外す">−</button></span></div>`;
   }).join('') || '<p class="muted">まだカードが入っていません</p>';
   const ownedCount = CARDS.reduce((sum, c) => sum + (save.collection[c.id] || 0), 0);
@@ -518,12 +557,12 @@ async function gameOver(winner, message) {
     if (winner === 'player') {
       const r = REWARDS[B.level];
       save.coins += r.coin; save.tickets += r.ticket; save.record.win += 1;
-      B.rewardText = `🪙${r.coin}枚${r.ticket ? `と🎟️${r.ticket}枚` : ''}を獲得！`;
+      B.rewardText = `コイン${r.coin}枚${r.ticket ? `とチケット${r.ticket}枚` : ''}を獲得しました。`;
     } else if (winner === 'cpu') {
       save.coins += LOSE_COIN; save.record.loss += 1;
-      B.rewardText = `参加賞🪙${LOSE_COIN}枚を獲得。`;
+      B.rewardText = `参加賞としてコイン${LOSE_COIN}枚を獲得しました。`;
     } else {
-      save.coins += 30; B.rewardText = '🪙30枚を獲得。';
+      save.coins += 30; B.rewardText = 'コイン30枚を獲得しました。';
     }
     persist(); refreshWallet();
   }
@@ -685,7 +724,7 @@ async function runCpuTurn(battleId) {
     }
     if (!await cpuStep(battleId, () => {
       target.energy += 1; side.energyAvailable = false;
-      blog(`${B.cpuName}は ${CARD_MAP[target.cardId].name}に${TYPES[side.energyType].icon}エネルギーを付けた。`);
+      blog(`${B.cpuName}は ${CARD_MAP[target.cardId].name}にエネルギーを付けた。`);
     })) return;
   }
   // にげる（ふつう以上：瀕死で代わりが育っている場合）
@@ -761,8 +800,8 @@ function monSlotHTML(key, mon, slot, size) {
       || (B.pending.type === 'benchDamage' && slot.startsWith('cpu-bench'))));
   const pips = mon.energy > 0
     ? `<div class="energy-pips">${mon.energy <= 6
-        ? `<span class="pip">${TYPES[B[key].energyType].icon}</span>`.repeat(mon.energy)
-        : `<span class="pip">${TYPES[B[key].energyType].icon}</span><b>×${mon.energy}</b>`}</div>`
+        ? `<span class="pip" style="background:${TYPE_FRAME[B[key].energyType]}">${typeIcon(B[key].energyType)}</span>`.repeat(mon.energy)
+        : `<span class="pip" style="background:${TYPE_FRAME[B[key].energyType]}">${typeIcon(B[key].energyType)}</span><b>×${mon.energy}</b>`}</div>`
     : '';
   const tags = (mon.poison || mon.paralysis)
     ? `<div class="status-tags">
@@ -833,7 +872,7 @@ function handPopupHTML() {
   btns.push('<button class="btn" data-act="detail-hand">詳細</button>');
   btns.push('<button class="btn" data-act="deselect">キャンセル</button>');
   return `<div class="hand-popup">
-    <div class="hand-popup-title">${TYPES[card.type].icon} ${esc(card.name)}
+    <div class="hand-popup-title"><span class="title-ico" style="color:${TYPE_FRAME[card.type]}">${typeIcon(card.type)}</span>${esc(card.name)}
       <span class="muted" style="font-size:12px">${stageLabel(card)}</span></div>
     <div class="btn-row">${btns.join('')}</div>
   </div>`;
@@ -864,7 +903,7 @@ function attackSheetHTML() {
   return `<div class="sheet-backdrop"></div>
   <div class="sheet" role="dialog" aria-label="ワザ選択">
     <div class="sheet-grip"></div>
-    <div class="sheet-title">${TYPES[card.type].icon} ${esc(card.name)}
+    <div class="sheet-title"><span class="title-ico" style="color:${TYPE_FRAME[card.type]}">${typeIcon(card.type)}</span>${esc(card.name)}
       <span class="muted">HP ${Math.max(0, p.active.hp)}/${card.hp}・エネルギー${p.active.energy}個</span></div>
     ${rows}
     <div class="btn-row">
@@ -881,7 +920,7 @@ function logSheetHTML() {
   return `<div class="sheet-backdrop"></div>
   <div class="sheet" role="dialog" aria-label="対戦ログ">
     <div class="sheet-grip"></div>
-    <div class="sheet-title">📜 対戦ログ</div>
+    <div class="sheet-title">対戦ログ</div>
     <div class="log-list">${B.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>
     <div class="btn-row"><button class="btn primary" data-act="close-sheet">閉じる</button></div>
   </div>`;
@@ -919,7 +958,7 @@ function renderBattle() {
   const resultOverlay = B.phase === 'over' ? `
     <div class="result-overlay">
       <div class="result-card ${B.result === 'player' ? 'win' : ''}">
-        <div class="big">${B.result === 'player' ? '🎉 勝利！' : B.result === 'cpu' ? '敗北…' : '引き分け'}</div>
+        <div class="big">${B.result === 'player' ? '勝利' : B.result === 'cpu' ? '敗北' : '引き分け'}</div>
         <p>${esc(B.rewardText || '')}</p>
         <p class="muted" style="font-size:12.5px">通算 ${save.record.win}勝 ${save.record.loss}敗</p>
         <div class="btn-row">
@@ -943,7 +982,7 @@ function renderBattle() {
     <div class="action-row">
       <button class="energy-zone ${ezAvailable || B.pending?.type === 'attachEnergy' ? 'available' : ''}"
         data-act="attach" ${ezAvailable || B.pending?.type === 'attachEnergy' ? '' : 'disabled'}>
-        <span class="ez-orb">${TYPES[p.energyType].icon}</span>
+        <span class="ez-orb" style="background:${TYPE_FRAME[p.energyType]}">${typeIcon(p.energyType)}</span>
         <span class="ez-label">エネルギーゾーン<span class="ez-sub">${ezSub}</span></span>
       </button>
       ${rightBtn}
@@ -1017,7 +1056,7 @@ async function onBattleClick(e) {
       if (pend.type === 'attachEnergy' && key === 'player') {
         const mon = findMon('player', uid);
         mon.energy += 1; p.energyAvailable = false; B.pending = null;
-        blog(`${CARD_MAP[mon.cardId].name}に${TYPES[p.energyType].icon}エネルギーを付けた。`);
+        blog(`${CARD_MAP[mon.cardId].name}にエネルギーを付けた。`);
         renderBattle(); return;
       }
       if (pend.type === 'evolve' && key === 'player') {
@@ -1149,18 +1188,22 @@ function init() {
   loadSave();
   // フィルタ選択肢
   $('#filter-type').innerHTML = '<option value="">すべてのタイプ</option>'
-    + Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.icon}${t.label}</option>`).join('')
+    + Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.label}タイプ</option>`).join('')
     + '<option value="support">サポート</option>';
   $('#filter-rarity').innerHTML = '<option value="">すべてのレアリティ</option>'
     + Object.entries(RARITIES).map(([k, r]) => `<option value="${k}">${r.label}</option>`).join('');
   // CPU選択肢
   const cpuInfo = [
-    ['easy', '🌱 よわいCPU・ハッパ', '草デッキ。まずはここから。勝利で🪙50枚'],
-    ['normal', '💧 ふつうCPU・シズク', '水・雷の進化デッキ。勝利で🪙80枚'],
-    ['hard', '🌙 つよいCPU・ヨルカゲ', '悪・超＋EX・★入り。勝利で🪙120枚＋🎟️1枚'],
+    ['easy', 'よわい', 'ハッパ', '草デッキ。まずはここから。勝利でコイン50枚'],
+    ['normal', 'ふつう', 'シズク', '水・雷の進化デッキ。勝利でコイン80枚'],
+    ['hard', 'つよい', 'ヨルカゲ', '悪・超＋EX・★入り。勝利でコイン120枚とチケット1枚'],
   ];
-  $('#cpu-choices').innerHTML = cpuInfo.map(([level, name, desc]) =>
-    `<button class="cpu-card" data-cpu="${level}"><b>${name}</b><span class="muted">${desc}</span></button>`).join('');
+  $('#cpu-choices').innerHTML = cpuInfo.map(([level, label, name, desc]) =>
+    `<button class="cpu-card" data-cpu="${level}">
+       <span class="cpu-level">${label}</span>
+       <span class="cpu-main"><b>${name}</b><span class="muted">${desc}</span></span>
+       <span class="cpu-arrow" aria-hidden="true">›</span>
+     </button>`).join('');
 
   document.addEventListener('click', (e) => {
     const nav = e.target.closest('[data-nav]');

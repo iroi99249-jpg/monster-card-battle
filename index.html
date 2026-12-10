@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#55d6f5">
+<meta name="theme-color" content="#f7f8f7">
 <title>モンスターカードバトル | NEXUS MONSTER CARDS</title>
 <meta name="description" content="パックを開けてカードを集め、20枚デッキを組んでCPUと対戦するオリジナルカードゲーム。">
 <link rel="stylesheet" href="style.css">
@@ -11,11 +11,11 @@
 <body>
 <div id="phone">
 <header id="topbar">
-  <div class="logo">NEXUS<span>MONSTER CARDS</span></div>
+  <div class="logo"><i class="logo-mark" aria-hidden="true"></i>NEXUS<span>MONSTER CARDS</span></div>
   <div class="wallet">
-    <span class="wallet-item" title="パックチケット"><span class="wallet-ico ticket">🎟️</span><b id="wallet-tickets">0</b></span>
-    <span class="wallet-item" title="コイン"><span class="wallet-ico coin">🪙</span><b id="wallet-coins">0</b></span>
-    <button class="help-btn" data-nav="help" aria-label="遊び方">？</button>
+    <span class="wallet-item" title="パックチケット"><span class="wallet-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z"/><path d="M14 6v2M14 11v2M14 16v2"/></svg></span><b id="wallet-tickets">0</b></span>
+    <span class="wallet-item" title="コイン"><span class="wallet-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg></span><b id="wallet-coins">0</b></span>
+    <button class="help-btn" data-nav="help" aria-label="遊び方"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.2V14"/><path d="M12 17h.01"/></svg></button>
   </div>
 </header>
 
@@ -26,34 +26,31 @@
       <h1>モンスターカードバトル</h1>
       <p>パックを開けて集めて、デッキを組んで対戦しよう。</p>
       <div class="pack-stage" aria-hidden="true">
-        <div class="fan-card fan-left"></div>
-        <div class="fan-card fan-right"></div>
         <div class="pack3d">
+          <div class="pack-band"></div>
           <div class="pack3d-top">NEXUS</div>
-          <div class="pack3d-emblem">
-            <svg viewBox="0 0 100 100"><path d="M50 6 L61 38 L95 38 L67 58 L77 92 L50 71 L23 92 L33 58 L5 38 L39 38 Z" fill="#ffd34d" stroke="#fff" stroke-width="4"/></svg>
-          </div>
           <div class="pack3d-name">モンスターカード</div>
-          <div class="pack3d-sub">ブースターパック・5枚入り</div>
+          <div class="pack3d-emblem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></div>
+          <div class="pack3d-sub">ブースターパック<br>5枚入り</div>
         </div>
       </div>
-      <div class="hero-stats" id="home-stats"></div>
+      <div class="stat-rows" id="home-stats"></div>
     </div>
     <div class="home-actions">
-      <button class="big-btn primary" data-nav="pack"><span class="big-btn-ico">🎴</span>パックを開ける</button>
-      <button class="big-btn battle" data-nav="battle-setup"><span class="big-btn-ico">⚔️</span>対戦する</button>
+      <button class="big-btn primary" data-nav="pack"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M6 7h12"/><path d="m12 10 1 2.2 2.4.3-1.8 1.7.5 2.4L12 15.4l-2.1 1.2.5-2.4-1.8-1.7 2.4-.3z"/></svg>パックを開ける</button>
+      <button class="big-btn battle" data-nav="battle-setup"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l11 11"/><path d="M19 4 8 15"/><path d="m13.5 17.5 5-5"/><path d="m5.5 12.5 5 5"/><path d="M16 15l3 3"/><path d="M8 15l-3 3"/></svg>対戦する</button>
     </div>
     <div class="home-sub-actions">
-      <button class="sub-btn" data-nav="collection">📚 コレクション</button>
-      <button class="sub-btn" data-nav="deck">🃏 デッキ構築</button>
-      <button class="sub-btn" data-nav="help">❓ 遊び方</button>
+      <button class="sub-btn" data-nav="collection">コレクション</button>
+      <button class="sub-btn" data-nav="deck">デッキ構築</button>
+      <button class="sub-btn" data-nav="help">遊び方</button>
     </div>
     <div class="panel exchange-panel">
       <div>
         <h2>チケット交換</h2>
         <p class="muted">コイン100枚でパックチケット1枚と交換できます。</p>
       </div>
-      <button id="buy-ticket" class="btn accent">🪙100 → 🎟️1</button>
+      <button id="buy-ticket" class="btn accent">交換する</button>
     </div>
     <div class="data-zone">
       <p class="muted">セーブデータはこのブラウザに保存されます。</p>
@@ -66,15 +63,14 @@
     <h1 class="screen-title">パック開封</h1>
     <div class="pack-visual" id="pack-visual">
       <div class="pack3d pack3d-large">
+        <div class="pack-band"></div>
         <div class="pack3d-top">NEXUS</div>
-        <div class="pack3d-emblem">
-          <svg viewBox="0 0 100 100"><path d="M50 6 L61 38 L95 38 L67 58 L77 92 L50 71 L23 92 L33 58 L5 38 L39 38 Z" fill="#ffd34d" stroke="#fff" stroke-width="4"/></svg>
-        </div>
         <div class="pack3d-name">モンスターカード</div>
-        <div class="pack3d-sub">ブースターパック・5枚入り</div>
+        <div class="pack3d-emblem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></div>
+        <div class="pack3d-sub">ブースターパック<br>5枚入り</div>
       </div>
     </div>
-    <button id="open-pack" class="big-btn primary wide">🎟️1枚で開ける</button>
+    <button id="open-pack" class="big-btn primary wide">チケット1枚で開ける</button>
     <div id="pack-result" class="pack-result"></div>
     <div class="panel">
       <h2>排出率</h2>
@@ -170,11 +166,11 @@
 </main>
 
 <nav id="bottom-nav">
-  <button data-nav="home"><span class="nav-ico">🏠</span>ホーム</button>
-  <button data-nav="pack"><span class="nav-ico">🎴</span>パック</button>
-  <button data-nav="collection"><span class="nav-ico">📚</span>コレクション</button>
-  <button data-nav="deck"><span class="nav-ico">🃏</span>デッキ</button>
-  <button data-nav="battle-setup"><span class="nav-ico">⚔️</span>対戦</button>
+  <button data-nav="home"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span>ホーム</button>
+  <button data-nav="pack"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M6 7h12"/><path d="m12 10 1 2.2 2.4.3-1.8 1.7.5 2.4L12 15.4l-2.1 1.2.5-2.4-1.8-1.7 2.4-.3z"/></svg></span>パック</button>
+  <button data-nav="collection"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="11" height="14" rx="1.5"/><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3H18a2 2 0 0 1 2 2v11a1.5 1.5 0 0 1-1.5 1.5H17"/></svg></span>コレクション</button>
+  <button data-nav="deck"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>デッキ</button>
+  <button data-nav="battle-setup"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l11 11"/><path d="M19 4 8 15"/><path d="m13.5 17.5 5-5"/><path d="m5.5 12.5 5 5"/><path d="M16 15l3 3"/><path d="M8 15l-3 3"/></svg></span>対戦</button>
 </nav>
 </div>
 

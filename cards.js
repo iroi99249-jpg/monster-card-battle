@@ -7,13 +7,13 @@
 //              discardOpponentEnergy / coinFlipBonus / healBenchAll
 
 export const TYPES = {
-  fire:      { label: '炎',   icon: '🔥', grad: ['#ff9a56', '#e83e2b'], weakTo: 'water' },
-  water:     { label: '水',   icon: '💧', grad: ['#55d6f5', '#1b6fd1'], weakTo: 'lightning' },
-  grass:     { label: '草',   icon: '🌿', grad: ['#8ee06a', '#1e9e57'], weakTo: 'fire' },
-  lightning: { label: '雷',   icon: '⚡', grad: ['#ffe259', '#f59e0b'], weakTo: 'dark' },
-  psychic:   { label: '超',   icon: '🔮', grad: ['#d8a7ff', '#7c3aed'], weakTo: 'dark' },
-  dark:      { label: '悪',   icon: '🌙', grad: ['#6b7a99', '#11151c'], weakTo: 'grass' },
-  colorless: { label: '無色', icon: '⭐', grad: ['#f5f0e6', '#b8ab8f'], weakTo: 'lightning' },
+  fire:      { label: '炎',   grad: ['#ff9a56', '#e83e2b'], weakTo: 'water' },
+  water:     { label: '水',   grad: ['#55d6f5', '#1b6fd1'], weakTo: 'lightning' },
+  grass:     { label: '草',   grad: ['#8ee06a', '#1e9e57'], weakTo: 'fire' },
+  lightning: { label: '雷',   grad: ['#ffe259', '#f59e0b'], weakTo: 'dark' },
+  psychic:   { label: '超',   grad: ['#d8a7ff', '#7c3aed'], weakTo: 'dark' },
+  dark:      { label: '悪',   grad: ['#6b7a99', '#11151c'], weakTo: 'grass' },
+  colorless: { label: '無色', grad: ['#f5f0e6', '#b8ab8f'], weakTo: 'lightning' },
 };
 
 export const RARITIES = {
