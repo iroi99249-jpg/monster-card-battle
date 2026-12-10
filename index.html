@@ -62,18 +62,16 @@
   <section id="screen-pack" class="screen hidden">
     <div class="pack-page-heading">
       <div>
-        <p class="eyebrow">NEXUS BOOSTER</p>
         <h1 class="screen-title">パックを開ける</h1>
       </div>
-      <div class="pack-ticket-counter"><span>🎟️</span><b id="pack-ticket-label">10</b></div>
+      <div class="pack-ticket-counter"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z"/><path d="M14 6v2M14 11v2M14 16v2"/></svg><span>チケット</span><b id="pack-ticket-label">10</b></div>
     </div>
     <div class="pack-step-row">
-      <span id="pack-step" class="pack-step">PACK SELECT</span>
+      <span id="pack-step" class="pack-step">パック選択</span>
       <span class="pack-step-note">1パック・全5枚</span>
     </div>
     <div class="pack-visual" id="pack-visual" aria-live="polite">
       <div class="pack-pedestal">
-        <div class="pack-aura"></div>
         <div class="pack3d pack3d-large">
           <div class="pack-band"></div>
           <div class="pack3d-top">NEXUS</div>
@@ -83,10 +81,14 @@
         </div>
       </div>
     </div>
-    <p id="pack-instruction" class="pack-instruction">パックを選んで開封しよう。</p>
+    <p id="pack-instruction" class="pack-instruction">チケット1枚で、カードが5枚入っています。</p>
     <div id="pack-progress" class="pack-progress" aria-label="開封の進行状況"></div>
     <button id="open-pack" class="big-btn primary wide">パックを開ける</button>
     <div id="pack-result" class="pack-result" aria-live="polite"></div>
+    <details id="pack-rates" class="pack-rates">
+      <summary>排出率</summary>
+      <div id="pack-rates-body"></div>
+    </details>
   </section>
 
 <!-- コレクション -->

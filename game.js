@@ -325,16 +325,42 @@ function renderHome() {
 }
 
 // ---------- パック開封フロー ----------
-let packFlow = { phase: 'idle', ids: [], news: [], index: 0, faceUp: false };
+// idle → tear → tearing → reveal → complete
+// 抽選・チケット消費・コレクション加算は beginPackOpening の1回だけ。
+let packFlow = { phase: 'idle', ids: [], news: [], index: 0, faceUp: false, beganAt: 0, lockUntil: 0, justFlipped: false, justTorn: false };
 
-function packGraphic(opened = false) {
-  return `<div class="pack3d pack3d-large ${opened ? 'pack-is-opened' : ''}">
+const packReducedMotion = () =>
+  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const packVibrate = (pattern) => {
+  try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(pattern); } catch { /* 対応端末のみ */ }
+};
+const isPackRare = (card) => card.rarity === 'ex' || card.rarity === 'star';
+
+function packGraphic(cls = '') {
+  return `<div class="pack3d pack3d-large ${cls}">
     <div class="pack-band"></div>
     <div class="pack3d-top">NEXUS</div>
     <div class="pack3d-name">モンスターカード</div>
     <div class="pack3d-emblem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></div>
     <div class="pack3d-sub">ブースターパック<br>5枚入り</div>
   </div>`;
+}
+
+function packCardBackHTML(card, { ghost = false, style = '' } = {}) {
+  const rare = !ghost && isPackRare(card);
+  const inner = `<span class="back-emblem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></span><b>NEXUS</b><small>モンスターカード</small>${rare ? '<i class="rare-spark s1"></i><i class="rare-spark s2"></i><i class="rare-spark s3"></i>' : ''}`;
+  if (ghost) return `<div class="pack-card-back ghost" style="${style}" aria-hidden="true">${inner}</div>`;
+  return `<button type="button" class="pack-card-back ${rare ? 'rare-glow' : ''}" data-pack-flip aria-label="カードをめくる">${inner}</button>`;
+}
+
+function renderPackRates() {
+  const body = $('#pack-rates-body');
+  if (!body || body.dataset.done) return;
+  body.dataset.done = '1';
+  const pct = (p) => `${Math.round(p * 100)}%`;
+  body.innerHTML = PACK_RATES.map((rates, i) =>
+    `<div class="rate-row"><span>${i + 1}枚目</span><span>${Object.entries(rates).filter(([, p]) => p > 0)
+      .map(([r, p]) => `${RARITIES[r].label} ${pct(p)}`).join('／')}</span></div>`).join('');
 }
 
 function renderPackFlow() {
@@ -344,79 +370,97 @@ function renderPackFlow() {
   const progress = $('#pack-progress');
   const result = $('#pack-result');
   const action = $('#open-pack');
+  const rates = $('#pack-rates');
   $('#pack-ticket-label').textContent = save.tickets;
+  renderPackRates();
+  if (rates) rates.classList.toggle('hidden', packFlow.phase !== 'idle' && packFlow.phase !== 'complete');
 
   if (packFlow.phase === 'idle') {
-    step.textContent = 'PACK SELECT';
+    step.textContent = 'パック選択';
     visual.classList.remove('is-tearing');
-    visual.innerHTML = `<div class="pack-pedestal"><div class="pack-aura"></div>${packGraphic()}</div>`;
-    instruction.textContent = 'パックを選んで開封しよう。';
+    visual.innerHTML = `<div class="pack-pedestal">${packGraphic()}</div>`;
+    instruction.textContent = 'チケット1枚で、カードが5枚入っています。';
     progress.innerHTML = '';
     result.innerHTML = '';
-    action.textContent = save.tickets > 0 ? '🎟️ パックを開ける' : 'チケットがありません';
+    action.textContent = save.tickets > 0 ? 'パックを開ける' : 'チケットがありません';
     action.disabled = save.tickets < 1;
     return;
   }
 
   if (packFlow.phase === 'tear' || packFlow.phase === 'tearing') {
-    step.textContent = packFlow.phase === 'tearing' ? 'OPENING...' : 'OPEN THE PACK';
-    visual.classList.toggle('is-tearing', packFlow.phase === 'tearing');
+    const tearing = packFlow.phase === 'tearing';
+    step.textContent = tearing ? '開封中' : '開封';
+    visual.classList.toggle('is-tearing', tearing);
     visual.innerHTML = `<div class="pack-tear-stage" data-pack-gesture>
-      ${packGraphic()}
-      <span class="pack-tear-seam"></span>
-      <button class="pack-tear-handle" type="button" data-pack-tear ${packFlow.phase === 'tearing' ? 'disabled' : ''}>↓ ここを引っ張る</button>
-      <span class="pack-tear-hint">上部の切り取り線を下へスワイプ</span>
+      <div class="pack-tear-wrap">
+        <div class="pack-stack-preview" aria-hidden="true">${packCardBackHTML(null, { ghost: true })}${packCardBackHTML(null, { ghost: true })}</div>
+        ${packGraphic('pack-tear-body')}
+        <div class="pack-strip" data-pack-strip aria-hidden="true"><span class="pack-strip-label">切り取り線</span></div>
+        <button class="pack-tear-handle" type="button" data-pack-tear ${tearing ? 'disabled' : ''}
+          aria-label="パックを裂いて開ける">横に引く</button>
+      </div>
+      <span class="pack-tear-hint">上部の帯を横にスワイプ</span>
     </div>`;
-    instruction.textContent = packFlow.phase === 'tearing' ? 'パックを開封中…' : 'パックの上部を下へスワイプして開封！';
+    instruction.textContent = tearing ? '開封中…' : '帯を横に引いて裂くか、タップで開けられます。';
     progress.innerHTML = '';
-    result.innerHTML = '';
-    action.textContent = packFlow.phase === 'tearing' ? '開封中…' : 'タップして開封';
-    action.disabled = packFlow.phase === 'tearing';
+    result.innerHTML = tearing ? '' : '<button type="button" class="pack-skip" data-pack-skip>一気に見る</button>';
+    action.textContent = tearing ? '開封中…' : 'タップして開ける';
+    action.disabled = tearing;
     return;
   }
 
   if (packFlow.phase === 'reveal') {
-    step.textContent = 'REVEAL YOUR CARDS';
+    step.textContent = 'カード確認';
     visual.classList.remove('is-tearing');
-    visual.innerHTML = `<div class="pack-opened-stage">
-      <div class="pack-opened-wrapper"></div>
-      <div class="pack-opened-label">CARD REVEAL<small>カードを1枚ずつ確認しよう</small></div>
-    </div>`;
-    instruction.textContent = packFlow.faceUp ? 'カードを確認して次へ進もう。' : 'カードをタップしてめくろう。';
-    progress.innerHTML = Array.from({length:5},(_,i)=>`<span class="progress-dot ${i < packFlow.index ? 'done' : i === packFlow.index ? 'current' : ''}"></span>`).join('');
     const id = packFlow.ids[packFlow.index];
     const card = CARD_MAP[id];
     const owned = save.collection[id] || 0;
-    result.innerHTML = `<div class="pack-reveal-card">
-      ${packFlow.faceUp
-        ? `<div class="pack-reveal-front">${cardHTML(card,{owned,isNew:packFlow.news[packFlow.index],attrs:`data-detail="${id}"`})}</div>`
-        : `<button type="button" class="pack-card-back" data-pack-flip aria-label="カードをめくる">
-            <span class="back-emblem">✦</span><b>NEXUS</b><small>MONSTER CARDS</small>
-          </button>`}
-      <span class="pack-reveal-caption">${packFlow.index+1} / 5 枚目</span>
+    const remaining = 4 - packFlow.index;
+    const ghosts = Array.from({ length: Math.min(remaining, 3) }, (_, i) =>
+      packCardBackHTML(null, { ghost: true, style: `--i:${i + 1}` })).join('');
+    const rare = isPackRare(card);
+    const main = packFlow.faceUp
+      ? `<div class="pack-reveal-front ${packFlow.justFlipped ? 'flip-in' : ''}">${cardHTML(card, { owned, isNew: packFlow.news[packFlow.index] })}</div>`
+      : packCardBackHTML(card);
+    visual.innerHTML = `<div class="pack-reveal-stage ${packFlow.justTorn ? 'emerging' : ''}">
+      <div class="pack-reveal-stack" data-pack-card>
+        ${ghosts}
+        <div class="pack-reveal-main" data-pack-main>${main}</div>
+      </div>
+      ${packFlow.faceUp && (rare || packFlow.news[packFlow.index])
+        ? `<div class="pack-reveal-badges">${rare ? `<span class="rarity-banner rarity-${card.rarity}">${RARITIES[card.rarity].label}</span>` : ''}${packFlow.news[packFlow.index] ? '<span class="new-banner">NEW</span>' : ''}</div>`
+        : ''}
     </div>`;
+    packFlow.justFlipped = false;
+    packFlow.justTorn = false;
+    instruction.textContent = packFlow.faceUp
+      ? (packFlow.index < 4 ? '左にスワイプ、またはタップで次のカードへ。' : 'タップで結果へ。')
+      : 'カードをタップしてめくる。';
+    progress.innerHTML = `<span class="pack-progress-text">${packFlow.index + 1} / 5</span>
+      <span class="pack-progress-bar"><i style="width:${(packFlow.index + 1) * 20}%"></i></span>`;
+    result.innerHTML = '<button type="button" class="pack-skip" data-pack-skip>一気に見る</button>';
     action.textContent = !packFlow.faceUp ? 'カードをめくる'
       : packFlow.index < 4 ? '次のカードへ' : '5枚の結果を見る';
     action.disabled = false;
     return;
   }
 
-  step.textContent = 'PACK COMPLETE';
+  step.textContent = '開封完了';
   visual.classList.remove('is-tearing');
   visual.innerHTML = `<div class="pack-opened-stage">
-    <div class="pack-opened-wrapper"></div>
-    <div class="pack-opened-label">ALL CARDS REVEALED<small>新しい出会いをコレクションに追加！</small></div>
+    <div class="pack-opened-wrapper" aria-hidden="true"><span class="pack-opened-seam"></span></div>
+    <div class="pack-opened-label">開封完了<small>5枚をコレクションに追加しました</small></div>
   </div>`;
-  instruction.textContent = 'パック開封完了！カードを確認しよう。';
-  progress.innerHTML = Array.from({length:5},()=>'<span class="progress-dot done"></span>').join('');
+  instruction.textContent = '今回のカードです。';
+  progress.innerHTML = `<span class="pack-progress-text">5 / 5</span>
+    <span class="pack-progress-bar"><i style="width:100%"></i></span>`;
   result.innerHTML = `<div class="pack-complete">
-    <div class="pack-complete-heading"><b>今回のカード</b><span>全5枚をコレクションに追加しました</span></div>
-    <div class="pack-complete-grid">${packFlow.ids.map((id,i)=>cardHTML(CARD_MAP[id],{
-      owned:save.collection[id]||0,isNew:packFlow.news[i],small:true,attrs:`data-detail="${id}"`
+    <div class="pack-complete-grid">${packFlow.ids.map((id, i) => cardHTML(CARD_MAP[id], {
+      owned: save.collection[id] || 0, isNew: packFlow.news[i], small: true, attrs: `data-detail="${id}"`,
     })).join('')}</div>
     <div class="pack-complete-actions"><button class="btn accent" data-nav="collection">コレクションを見る</button></div>
   </div>`;
-  action.textContent = save.tickets > 0 ? '🎟️ もう1パック開ける' : 'チケットがありません';
+  action.textContent = save.tickets > 0 ? 'もう1パック開ける' : 'チケットがありません';
   action.disabled = save.tickets < 1;
 }
 
@@ -426,45 +470,70 @@ function renderPack() {
 }
 
 function beginPackOpening() {
+  if (packFlow.phase === 'tear' || packFlow.phase === 'tearing' || packFlow.phase === 'reveal') return;
   if (save.tickets < 1) { toast('チケットが足りません'); return; }
   const ids = drawPack();
   const news = ids.map((id) => !(save.collection[id] > 0));
   save.tickets -= 1;
   for (const id of ids) save.collection[id] = (save.collection[id] || 0) + 1;
   persist();
-  packFlow = { phase: 'tear', ids, news, index: 0, faceUp: false };
+  packFlow = { phase: 'tear', ids, news, index: 0, faceUp: false, beganAt: Date.now(), lockUntil: 0, justFlipped: false, justTorn: false };
   refreshWallet();
   renderPackFlow();
 }
 
-function tearPackOpen() {
+function tearPackOpen(dir = 1) {
   if (packFlow.phase !== 'tear') return;
   packFlow.phase = 'tearing';
+  packVibrate(15);
   const visual = $('#pack-visual');
   visual.classList.add('is-tearing');
+  const stage = visual.querySelector('[data-pack-gesture]');
+  if (stage) {
+    stage.style.setProperty('--tear-x', `${dir * 190}px`);
+    stage.style.setProperty('--tear-rot', `${dir * 26}deg`);
+    stage.style.setProperty('--tear-y', '-56px');
+  }
   $('#open-pack').disabled = true;
   const handle = visual.querySelector('.pack-tear-handle');
   if (handle) handle.disabled = true;
+  const skip = $('#pack-result [data-pack-skip]');
+  if (skip) skip.disabled = true;
   setTimeout(() => {
     if (packFlow.phase !== 'tearing') return;
     packFlow.phase = 'reveal';
     packFlow.index = 0;
     packFlow.faceUp = false;
+    packFlow.justTorn = true;
     renderPackFlow();
-  }, 620);
+  }, packReducedMotion() ? 60 : 650);
 }
 
 function revealPackCard() {
   if (packFlow.phase !== 'reveal') return;
+  if (Date.now() < packFlow.lockUntil) return;
+  const reduced = packReducedMotion();
   if (!packFlow.faceUp) {
     packFlow.faceUp = true;
+    packFlow.justFlipped = true;
+    packFlow.lockUntil = Date.now() + (reduced ? 0 : 480);
+    if (isPackRare(CARD_MAP[packFlow.ids[packFlow.index]])) packVibrate([12, 40, 12]);
   } else if (packFlow.index < 4) {
     packFlow.index += 1;
     packFlow.faceUp = false;
+    packFlow.lockUntil = Date.now() + (reduced ? 0 : 220);
   } else {
     packFlow.phase = 'complete';
     packFlow.faceUp = true;
   }
+  renderPackFlow();
+}
+
+function skipPackReveal() {
+  if (packFlow.phase !== 'tear' && packFlow.phase !== 'reveal') return;
+  packFlow.phase = 'complete';
+  packFlow.faceUp = true;
+  packFlow.index = 4;
   renderPackFlow();
 }
 
@@ -474,7 +543,9 @@ function openPack() {
     return;
   }
   if (packFlow.phase === 'tear') {
-    tearPackOpen();
+    // 開けるボタンの連打でそのまま裂けないようにする
+    if (Date.now() - packFlow.beganAt < 350) return;
+    tearPackOpen(1);
     return;
   }
   if (packFlow.phase === 'reveal') revealPackCard();
@@ -1315,6 +1386,7 @@ async function onBattleClick(e) {
 
 // ---------- 初期化 ----------
 let packSwipeStart = null;
+let packSuppressClickUntil = 0;
 function init() {
   loadSave();
   // フィルタ選択肢
@@ -1337,8 +1409,13 @@ function init() {
      </button>`).join('');
 
   document.addEventListener('click', (e) => {
+    if (Date.now() < packSuppressClickUntil) return;
+    const skipPack = e.target.closest('[data-pack-skip]');
+    if (skipPack) { skipPackReveal(); return; }
     const flipPackCard = e.target.closest('[data-pack-flip]');
     if (flipPackCard) { revealPackCard(); return; }
+    const nextPackCard = e.target.closest('[data-pack-main]');
+    if (nextPackCard && packFlow.phase === 'reveal' && packFlow.faceUp) { revealPackCard(); return; }
     const tearPackButton = e.target.closest('[data-pack-tear]');
     if (tearPackButton) { tearPackOpen(); return; }
     const nav = e.target.closest('[data-nav]');
@@ -1368,19 +1445,77 @@ function init() {
   });
   $('#battle-root').addEventListener('click', onBattleClick);
   $('#open-pack').addEventListener('click', openPack);
-  $('#pack-visual').addEventListener('pointerdown', (e) => {
-    if (packFlow.phase !== 'tear' || !e.target.closest('[data-pack-gesture]')) return;
-    packSwipeStart = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture unavailable */ }
+  // パック開封ジェスチャ: 裂く（横スワイプ・指追従）と、表カードの左スワイプ
+  const packVisual = $('#pack-visual');
+  packVisual.addEventListener('pointerdown', (e) => {
+    if (packFlow.phase === 'tear' && e.target.closest('[data-pack-gesture]')) {
+      packSwipeStart = { kind: 'tear', x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    } else if (packFlow.phase === 'reveal' && packFlow.faceUp && e.target.closest('[data-pack-card]')) {
+      packSwipeStart = { kind: 'next', x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    } else return;
+    try { packVisual.setPointerCapture(e.pointerId); } catch { /* capture unavailable */ }
   });
-  $('#pack-visual').addEventListener('pointerup', (e) => {
-    if (!packSwipeStart || packFlow.phase !== 'tear') { packSwipeStart = null; return; }
+  packVisual.addEventListener('pointermove', (e) => {
+    if (!packSwipeStart || e.pointerId !== packSwipeStart.pointerId) return;
+    const dx = e.clientX - packSwipeStart.x;
+    const dy = e.clientY - packSwipeStart.y;
+    if (packSwipeStart.kind === 'tear' && packFlow.phase === 'tear') {
+      const stage = packVisual.querySelector('[data-pack-gesture]');
+      if (!stage) return;
+      stage.classList.remove('snapping');
+      // 横方向を主、縦は下方向のみ少し許容。帯が指に追従してずれ・回転する
+      const tx = Math.max(-150, Math.min(150, dx));
+      const ty = Math.max(0, Math.min(60, dy * 0.5));
+      stage.style.setProperty('--tear-x', `${tx}px`);
+      stage.style.setProperty('--tear-y', `${ty}px`);
+      stage.style.setProperty('--tear-rot', `${tx * 0.09}deg`);
+      stage.style.setProperty('--tear-progress', `${Math.min(1, Math.max(Math.abs(dx) / 72, dy / 56))}`);
+    } else if (packSwipeStart.kind === 'next' && packFlow.phase === 'reveal') {
+      const main = packVisual.querySelector('[data-pack-main]');
+      if (!main) return;
+      main.classList.remove('snapping');
+      const tx = Math.max(-130, Math.min(24, dx));
+      main.style.setProperty('--swipe-x', `${tx}px`);
+      main.style.setProperty('--swipe-rot', `${tx * 0.035}deg`);
+    }
+  });
+  const endPackGesture = (e, cancelled) => {
+    if (!packSwipeStart || e.pointerId !== packSwipeStart.pointerId) return;
+    const { kind } = packSwipeStart;
     const dx = e.clientX - packSwipeStart.x;
     const dy = e.clientY - packSwipeStart.y;
     packSwipeStart = null;
-    if (dy > 34 && Math.abs(dx) < Math.max(90, dy * 1.4)) tearPackOpen();
-  });
-  $('#pack-visual').addEventListener('pointercancel', () => { packSwipeStart = null; });
+    if (kind === 'tear' && packFlow.phase === 'tear') {
+      if (!cancelled && (Math.abs(dx) >= 72 || dy >= 56)) {
+        packSuppressClickUntil = Date.now() + 300;
+        tearPackOpen(dx < 0 ? -1 : 1);
+        return;
+      }
+      // 途中で離したら帯が戻る
+      const stage = packVisual.querySelector('[data-pack-gesture]');
+      if (stage) {
+        stage.classList.add('snapping');
+        stage.style.setProperty('--tear-x', '0px');
+        stage.style.setProperty('--tear-y', '0px');
+        stage.style.setProperty('--tear-rot', '0deg');
+        stage.style.setProperty('--tear-progress', '0');
+      }
+    } else if (kind === 'next' && packFlow.phase === 'reveal' && packFlow.faceUp) {
+      if (!cancelled && dx <= -64) {
+        packSuppressClickUntil = Date.now() + 300;
+        revealPackCard();
+        return;
+      }
+      const main = packVisual.querySelector('[data-pack-main]');
+      if (main) {
+        main.classList.add('snapping');
+        main.style.setProperty('--swipe-x', '0px');
+        main.style.setProperty('--swipe-rot', '0deg');
+      }
+    }
+  };
+  packVisual.addEventListener('pointerup', (e) => endPackGesture(e, false));
+  packVisual.addEventListener('pointercancel', (e) => endPackGesture(e, true));
   $('#buy-ticket').addEventListener('click', () => {
     if (save.coins < TICKET_PRICE) { toast('コインが足りません'); return; }
     save.coins -= TICKET_PRICE; save.tickets += 1; persist(); renderHome();
