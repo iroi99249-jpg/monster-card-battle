@@ -196,7 +196,7 @@ function creatureSVG(card) {
   const face = card.shape === 'person'
     ? '<circle cx="44" cy="38" r="2.6" fill="#1b2430"/><circle cx="56" cy="38" r="2.6" fill="#1b2430"/><path d="M46 45 Q50 48 54 45" stroke="#1b2430" stroke-width="2" fill="none" stroke-linecap="round"/>'
     : card.shape === 'item' ? '' : eyes + cheeks + mouth;
-  return `<svg viewBox="0 0 100 92" role="img" aria-label="${esc(card.name)}">
+  return `<svg viewBox="0 0 100 92" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(card.name)}">
     <defs><linearGradient id="g-${card.id}" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="${g1}"/><stop offset="1" stop-color="${g2}"/></linearGradient></defs>
     <rect width="100" height="92" fill="url(#g-${card.id})"/>
@@ -205,21 +205,41 @@ function creatureSVG(card) {
     ${shapeSvg}${face}</svg>`;
 }
 
+function energyDots(cost, card) {
+  if (!cost) return '<span class="energy-dot plain" title="エネルギー不要">○</span>';
+  return Array.from({ length: cost }, () =>
+    `<span class="energy-dot">${TYPES[card.type].icon}</span>`).join('');
+}
+
 function cardHTML(card, opts = {}) {
   const t = TYPES[card.type];
+  const size = opts.size || (opts.small ? 'small' : 'full');
   const atk = card.attacks.map((a) =>
-    `<div class="card-atk"><b>${'●'.repeat(a.cost)} ${esc(a.name)}</b> ${a.damage || ''}${a.text ? `<br><span>${esc(a.text)}</span>` : ''}</div>`).join('');
-  const meta = card.kind === 'monster'
-    ? `${t.icon}${t.label}・${stageLabel(card)}・弱点${TYPES[card.weakness].icon}・にげる${card.retreat}`
-    : `${stageLabel(card)}`;
-  return `<button type="button" class="card rarity-${card.rarity} ${opts.small ? 'small' : ''} ${opts.cls || ''} ${opts.silhouette ? 'silhouette' : ''}"
-      style="background:linear-gradient(165deg,#ffffff,${t.grad[0]}55)" ${opts.attrs || ''}>
+    `<span class="card-atk"><span class="atk-cost">${energyDots(a.cost, card)}</span>
+       <span class="atk-name">${esc(a.name)}</span>
+       <span class="atk-dmg">${a.damage || ''}</span></span>
+     ${a.text ? `<span class="atk-text">${esc(a.text)}</span>` : ''}`).join('');
+  const hpNow = opts.hpNow != null ? opts.hpNow : card.hp;
+  const hpCls = card.hp && hpNow <= card.hp * 0.3 ? ' hp-low' : '';
+  const foot = card.kind === 'monster'
+    ? `<span>弱点 ${TYPES[card.weakness].icon}+20</span>
+       <span>にげる ${card.retreat ? '●'.repeat(card.retreat) : 'なし'}</span>
+       <span class="rarity-mark">${RARITIES[card.rarity].mark}</span>`
+    : `<span>${stageLabel(card)}</span><span class="rarity-mark">${RARITIES[card.rarity].mark}</span>`;
+  return `<button type="button" class="card ${size === 'full' ? '' : size} rarity-${card.rarity} ${opts.cls || ''} ${opts.silhouette ? 'silhouette' : ''}"
+      style="--frame:${t.grad[1]};--tint:${t.grad[0]}30;${opts.style || ''}" ${opts.attrs || ''}>
     ${opts.owned != null ? `<span class="owned-badge">×${opts.owned}</span>` : ''}
     ${opts.isNew ? '<span class="new-badge">NEW</span>' : ''}
-    <span class="card-head"><span>${esc(card.name)}</span>${card.hp ? `<span class="card-hp">HP${card.hp}</span>` : ''}</span>
+    <span class="card-head">
+      <span class="stage-pill">${stageLabel(card)}</span>
+      <span class="card-name">${esc(card.name)}</span>
+      ${card.hp ? `<span class="card-hp${hpCls}"><span class="hp-label">HP</span>${Math.max(0, hpNow)}</span>` : ''}
+      <span class="type-ico">${t.icon}</span>
+    </span>
     <span class="card-art">${creatureSVG(card)}</span>
-    <span class="card-meta">${meta}・${RARITIES[card.rarity].mark}</span>
-    ${atk}${card.text ? `<span class="card-text">${esc(card.text)}</span>` : ''}
+    ${atk ? `<span class="card-attacks">${atk}</span>` : ''}
+    ${card.text ? `<span class="card-text">${esc(card.text)}</span>` : ''}
+    <span class="card-foot">${foot}</span>
   </button>`;
 }
 
@@ -246,13 +266,14 @@ function refreshWallet() {
 const SCREENS = ['home', 'pack', 'collection', 'deck', 'battle-setup', 'battle', 'help'];
 function navigate(name) {
   for (const s of SCREENS) $(`#screen-${s}`).classList.toggle('hidden', s !== name);
+  document.body.classList.toggle('in-battle', name === 'battle');
   document.querySelectorAll('#bottom-nav button').forEach((b) =>
     b.classList.toggle('active', b.dataset.nav === name || (name === 'battle' && b.dataset.nav === 'battle-setup')));
   if (name === 'home') renderHome();
   if (name === 'collection') renderCollection();
   if (name === 'deck') renderDeck();
   if (name === 'pack') renderPack();
-  window.scrollTo(0, 0);
+  $('#app').scrollTop = 0;
 }
 
 function renderHome() {
@@ -366,7 +387,7 @@ function startBattle(level) {
     firstPlayer: coinFlip() ? 'player' : 'cpu', phase: 'setup',
     player: makeSide(save.deck, save.energyType),
     cpu: makeSide(cpuDef.deck, cpuDef.energy),
-    log: [], selectedHand: null, pending: null, resume: null,
+    log: [], selectedHand: null, pending: null, resume: null, uiSheet: null, lastEvolveUid: null,
     rewarded: false, result: null, lastAnim: null,
   };
   // CPUセットアップ：HPの高い たねをバトル場へ、残りはベンチへ
@@ -398,7 +419,7 @@ async function beginTurn(key) {
   B.current = key;
   side.supportUsed = false; side.retreatUsed = false; side.buff = 0;
   side.energyAvailable = !isFirstOverallTurn();
-  B.selectedHand = null; B.pending = null;
+  B.selectedHand = null; B.pending = null; B.uiSheet = null;
   if (!isFirstOverallTurn()) {
     if (!drawCards(key, 1)) { await gameOver(oppOf(key), `${sideName(key)}はデッキが尽きました。`); return; }
   }
@@ -487,7 +508,7 @@ function bestMonIndex(mons) {
 
 async function gameOver(winner, message) {
   if (!B) return;
-  B.phase = 'over'; B.result = winner; B.pending = null; B.selectedHand = null;
+  B.phase = 'over'; B.result = winner; B.pending = null; B.selectedHand = null; B.uiSheet = null;
   blog(message);
   if (!B.rewarded) {
     B.rewarded = true;
@@ -516,7 +537,7 @@ function evolveMon(key, handIdx, mon) {
   const newId = side.hand[handIdx];
   const old = CARD_MAP[mon.cardId], neu = CARD_MAP[newId];
   mon.hp = neu.hp - (old.hp - mon.hp);
-  mon.cardId = newId; mon.evolvedTurn = B.turn;
+  mon.cardId = newId; mon.evolvedTurn = B.turn; B.lastEvolveUid = mon.uid;
   mon.poison = false; mon.paralysis = false;
   side.hand.splice(handIdx, 1);
   blog(`${old.name}は ${neu.name}に進化した！`);
@@ -562,7 +583,7 @@ async function resolveAttack(key, attackIdx, benchTargetUid = null) {
   const attacker = side.active, defender = opp.active;
   const atkCard = CARD_MAP[attacker.cardId], defCard = CARD_MAP[defender.cardId];
   const attack = atkCard.attacks[attackIdx];
-  B.phase = 'anim'; B.pending = null; B.selectedHand = null;
+  B.phase = 'anim'; B.pending = null; B.selectedHand = null; B.uiSheet = null;
   let bonus = 0;
   const eff = attack.effect;
   if (eff?.type === 'coinFlipBonus') {
@@ -573,7 +594,7 @@ async function resolveAttack(key, attackIdx, benchTargetUid = null) {
   const dmg = calculateDamage(attack, atkCard, defCard, side.buff) + (attack.damage > 0 ? bonus : 0);
   blog(`${atkCard.name}の「${attack.name}」！${dmg > 0 ? ` ${defCard.name}に${dmg}ダメージ。` : ''}${defCard.weakness === atkCard.type && dmg > 0 ? '（弱点！）' : ''}`);
   defender.hp -= dmg;
-  B.lastAnim = { slot: `${oppKey}-active`, text: dmg > 0 ? `-${dmg}` : '', cls: '', shake: dmg > 0 };
+  B.lastAnim = { slot: `${oppKey}-active`, text: dmg > 0 ? `-${dmg}` : '', cls: '', shake: dmg > 0, attackerSlot: `${key}-active`, attackerKey: key };
   renderBattle(); await sleep(700);
   if (!B || B.id !== battleId) return;
   // 効果
@@ -709,29 +730,53 @@ async function runCpuTurn(battleId) {
   if (alive()) await endTurn('cpu');
 }
 
-// ---------- 対戦描画 ----------
-function monSlotHTML(key, mon, slot, small) {
-  if (!mon) return `<div class="empty-slot">あき</div>`;
+// ---------- 対戦描画（1画面固定・タップのみ） ----------
+function selectedBasic() {
+  if (B.selectedHand == null) return false;
+  const c = CARD_MAP[B.player.hand[B.selectedHand]];
+  return !!c && c.kind === 'monster' && c.stage === 0;
+}
+
+function monSlotHTML(key, mon, slot, size) {
+  if (!mon) {
+    const isActive = slot.endsWith('-active');
+    const tappable = key === 'player' && selectedBasic()
+      && ((isActive && B.phase === 'setup' && !B.player.active)
+        || (!isActive && (B.phase === 'setup' || B.phase === 'player') && B.player.bench.length < 3));
+    return `<div class="empty-slot ${isActive ? 'active' : 'bench'} ${tappable ? 'tappable' : ''}"
+      ${tappable ? `data-empty="${isActive ? 'active' : 'bench'}"` : ''}>${isActive ? 'バトル場' : 'ベンチ'}</div>`;
+  }
   const card = CARD_MAP[mon.cardId];
   const pct = Math.max(0, Math.round((mon.hp / card.hp) * 100));
   const anim = B.lastAnim?.slot === slot ? B.lastAnim : null;
+  const lunging = B.lastAnim?.attackerSlot === slot;
   const playable = (B.phase === 'promote' && key === 'player' && slot.startsWith('player-bench'))
     || (B.pending && (
       (['attachEnergy', 'evolve', 'healOne', 'extraEnergy'].includes(B.pending.type) && key === 'player')
       || (B.pending.type === 'retreat' && slot.startsWith('player-bench'))
       || (B.pending.type === 'switch' && slot.startsWith('player-bench'))
       || (B.pending.type === 'benchDamage' && slot.startsWith('cpu-bench'))));
+  const pips = mon.energy > 0
+    ? `<div class="energy-pips">${mon.energy <= 6
+        ? `<span class="pip">${TYPES[B[key].energyType].icon}</span>`.repeat(mon.energy)
+        : `<span class="pip">${TYPES[B[key].energyType].icon}</span><b>×${mon.energy}</b>`}</div>`
+    : '';
+  const tags = (mon.poison || mon.paralysis)
+    ? `<div class="status-tags">
+        ${mon.poison ? '<span class="status-tag status-poison">どく</span>' : ''}
+        ${mon.paralysis ? '<span class="status-tag status-paralysis">まひ</span>' : ''}
+      </div>` : '';
   return `<div class="slot-wrap">
     ${anim?.text ? `<div class="dmg-float ${anim.cls}">${anim.text}</div>` : ''}
     ${cardHTML(card, {
-      small, cls: `${anim?.shake ? 'shake' : ''} ${mon.ko ? 'ko-anim' : ''} ${playable ? 'playable' : ''}`,
+      size: size === 'active' ? 'active-card' : 'mini', hpNow: mon.hp,
+      cls: `${anim?.shake ? 'shake' : ''} ${lunging ? (key === 'player' ? 'lunge-up' : 'lunge-down') : ''}
+            ${mon.ko ? 'ko-anim' : ''} ${B.lastEvolveUid === mon.uid ? 'evolve-anim' : ''}
+            ${playable ? 'playable' : ''}`,
       attrs: `data-mon="${key}:${mon.uid}" data-slot="${slot}"`,
     })}
     <div class="hpbar ${pct <= 30 ? 'low' : ''}"><div style="width:${pct}%"></div></div>
-    <div class="mon-status">HP ${Math.max(0, mon.hp)}/${card.hp}
-      ${mon.poison ? '<span class="status-tag status-poison">どく</span>' : ''}
-      ${mon.paralysis ? '<span class="status-tag status-paralysis">まひ</span>' : ''}</div>
-    <div class="energy-pips">${TYPES[B[key].energyType].icon.repeat(mon.energy)}</div>
+    ${pips}${tags}
   </div>`;
 }
 function pointsHTML(side) {
@@ -739,73 +784,30 @@ function pointsHTML(side) {
     `<span class="point-dot ${side.points > i ? 'got' : ''}"></span>`).join('')}</span>`;
 }
 
-function renderBattle() {
-  if (!B) return;
-  const p = B.player, c = B.cpu;
-  const banner = B.phase === 'setup' ? 'バトル場に出す たねを選んでね'
-    : B.phase === 'promote' ? 'ベンチから繰り出してね'
-    : B.phase === 'over' ? '対戦終了'
-    : B.current === 'player' ? 'あなたのターン' : `${B.cpuName}のターン`;
-  let actions = '';
-  if (B.phase === 'setup') {
-    actions = `<button class="btn primary" data-act="begin" ${p.active ? '' : 'disabled'}>対戦開始！</button>`;
-  } else if (B.phase === 'player') {
-    const atkBtns = p.active ? CARD_MAP[p.active.cardId].attacks.map((a, i) => {
-      const ok = p.active.energy >= a.cost && !p.active.paralysis && !isFirstOverallTurn();
-      const reason = isFirstOverallTurn() ? '（先攻1ターン目は攻撃不可）'
-        : p.active.paralysis ? '（まひで使えない）'
-        : p.active.energy < a.cost ? `（エネルギーあと${a.cost - p.active.energy}個）` : '';
-      return `<button class="attack-btn" data-act="attack" data-idx="${i}" ${ok ? '' : 'disabled'}>
-        ${'●'.repeat(a.cost)} ${esc(a.name)}　${a.damage ? `${a.damage}ダメージ` : ''} ${reason}
-        ${a.text ? `<small>${esc(a.text)}</small>` : ''}</button>`;
-    }).join('') : '';
-    actions = `${atkBtns}
-      <div class="battle-actions">
-        <button class="btn accent" data-act="attach" ${p.energyAvailable ? '' : 'disabled'}>
-          ${TYPES[p.energyType].icon}エネルギー${p.energyAvailable ? 'を付ける' : '（使用済み）'}</button>
-        <button class="btn" data-act="retreat" ${p.active && !p.retreatUsed && !p.active.paralysis && p.bench.length && p.active.energy >= CARD_MAP[p.active.cardId].retreat ? '' : 'disabled'}>
-          にげる（コスト${p.active ? CARD_MAP[p.active.cardId].retreat : '-'}）</button>
-        <button class="btn" data-act="end">ターン終了</button>
-      </div>
-      ${B.pending ? `<p class="center" style="color:var(--accent);font-weight:800">${esc(B.pending.hint || '対象を選んでね')} <button class="btn" data-act="cancel">キャンセル</button></p>` : ''}`;
-  } else if (B.phase === 'over') {
-    const title = B.result === 'player' ? '🎉 勝利！' : B.result === 'cpu' ? '敗北…' : '引き分け';
-    actions = `<div class="result-banner ${B.result === 'player' ? 'win' : ''}">
-      <div class="big">${title}</div><p>${esc(B.rewardText || '')}</p>
-      <div class="btn-row" style="justify-content:center">
-        <button class="btn primary" data-act="rematch">もう一戦</button>
-        <button class="btn" data-act="home">ホームへ</button>
-      </div></div>`;
-  }
-  const handHTML = (B.phase === 'setup' || B.phase === 'player')
-    ? `<div class="side-label">手札（${p.hand.length}枚）／デッキ残り${p.deck.length}枚</div>
-       <div class="hand-row">${p.hand.map((id, i) => cardHTML(CARD_MAP[id], {
-         small: true, cls: B.selectedHand === i ? 'selected playable' : '',
-         attrs: `data-hand="${i}"`,
-       })).join('') || '<p class="muted">手札がありません</p>'}</div>
-       <div id="hand-actions">${handActionsHTML()}</div>`
-    : `<div class="side-label">手札 ${p.hand.length}枚／デッキ残り${p.deck.length}枚</div>`;
-  $('#battle-root').innerHTML = `
-    <div class="battle-top"><span>${esc(B.cpuName)} ${pointsHTML(c)}</span>
-      <span class="muted">手札${c.hand.length}・デッキ${c.deck.length}</span>
-      <button class="btn" data-act="quit" style="padding:4px 10px">やめる</button></div>
-    <div class="turn-banner ${B.current === 'player' && B.phase === 'player' ? 'mine' : ''}">${esc(banner)}</div>
-    <div class="field">
-      <div class="side-label">${esc(B.cpuName)}のベンチ</div>
-      <div class="bench-row">${[0, 1, 2].map((i) => monSlotHTML('cpu', c.bench[i], `cpu-bench-${i}`, true)).join('')}</div>
-      <div class="active-slot">${monSlotHTML('cpu', c.active, 'cpu-active', false)}</div>
-      <div class="vs-divider">VS</div>
-      <div class="active-slot">${monSlotHTML('player', p.active, 'player-active', false)}</div>
-      <div class="side-label">あなたのベンチ</div>
-      <div class="bench-row">${[0, 1, 2].map((i) => monSlotHTML('player', p.bench[i], `player-bench-${i}`, true)).join('')}</div>
-    </div>
-    ${handHTML}
-    <div id="battle-actions">${actions}</div>
-    <div class="battle-log">${B.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
+function handFanHTML() {
+  const p = B.player;
+  const n = p.hand.length;
+  const interactive = B.phase === 'setup' || B.phase === 'player';
+  const step = n > 1 ? Math.min(13.5, 80 / (n - 1)) : 0;
+  const cards = p.hand.map((id, i) => {
+    const off = i - (n - 1) / 2;
+    const selected = B.selectedHand === i;
+    const style = selected
+      ? `left:${50 + off * step}%;transform:translate(-50%,-24px) scale(1.16);z-index:40`
+      : `left:${50 + off * step}%;transform:translateX(-50%) rotate(${(off * 4).toFixed(1)}deg) translateY(${Math.abs(off) * 4}px);z-index:${10 + i}`;
+    return cardHTML(CARD_MAP[id], {
+      size: 'hand', cls: selected ? 'selected' : '', style,
+      attrs: interactive ? `data-hand="${i}"` : 'tabindex="-1"',
+    });
+  }).join('');
+  return `<div class="hand-area ${interactive ? '' : 'dimmed'}">
+    <span class="hand-label">あなた ${pointsHTML(p)}　手札${n}枚・デッキ${p.deck.length}枚</span>
+    ${cards}
+  </div>`;
 }
 
-function handActionsHTML() {
-  if (B.selectedHand == null) return '';
+function handPopupHTML() {
+  if (B.selectedHand == null || (B.phase !== 'setup' && B.phase !== 'player')) return '';
   const p = B.player;
   const card = CARD_MAP[p.hand[B.selectedHand]];
   if (!card) return '';
@@ -813,36 +815,186 @@ function handActionsHTML() {
   if (B.phase === 'setup') {
     if (card.kind === 'monster' && card.stage === 0) {
       if (!p.active) btns.push('<button class="btn primary" data-act="setup-active">バトル場に出す</button>');
-      if (p.bench.length < 3) btns.push('<button class="btn" data-act="setup-bench">ベンチに出す</button>');
+      if (p.bench.length < 3) btns.push('<button class="btn accent" data-act="setup-bench">ベンチに出す</button>');
     } else btns.push('<span class="muted">セットアップでは たねだけ出せます</span>');
-  } else if (B.phase === 'player') {
-    if (card.kind === 'monster' && card.stage === 0) {
-      btns.push(`<button class="btn primary" data-act="play-bench" ${p.bench.length >= 3 ? 'disabled' : ''}>ベンチに出す</button>`);
-    } else if (card.kind === 'monster') {
-      const targets = allMons(p).filter((m) => canEvolve('player', card, m));
-      btns.push(`<button class="btn primary" data-act="evolve" ${targets.length ? '' : 'disabled'}>進化させる${targets.length ? '' : '（対象なし）'}</button>`);
-    } else if (card.kind === 'support') {
-      btns.push(`<button class="btn primary" data-act="use-trainer" ${p.supportUsed ? 'disabled' : ''}>サポートを使う${p.supportUsed ? '（使用済み）' : ''}</button>`);
-    } else {
-      btns.push('<button class="btn primary" data-act="use-trainer">グッズを使う</button>');
-    }
+  } else if (card.kind === 'monster' && card.stage === 0) {
+    btns.push(`<button class="btn primary" data-act="play-bench" ${p.bench.length >= 3 ? 'disabled' : ''}>ベンチに出す${p.bench.length >= 3 ? '（いっぱい）' : ''}</button>`);
+  } else if (card.kind === 'monster') {
+    const targets = allMons(p).filter((m) => canEvolve('player', card, m));
+    btns.push(`<button class="btn primary" data-act="evolve" ${targets.length ? '' : 'disabled'}>進化させる${targets.length ? '' : '（対象なし）'}</button>`);
+  } else if (card.kind === 'support') {
+    btns.push(`<button class="btn primary" data-act="use-trainer" ${p.supportUsed ? 'disabled' : ''}>サポートを使う${p.supportUsed ? '（使用済み）' : ''}</button>`);
+  } else {
+    btns.push('<button class="btn primary" data-act="use-trainer">グッズを使う</button>');
   }
   btns.push('<button class="btn" data-act="detail-hand">詳細</button>');
-  return `<div class="panel" style="margin:4px 0"><b>${esc(card.name)}</b>
-    <div class="btn-row">${btns.join('')}</div></div>`;
+  btns.push('<button class="btn" data-act="deselect">キャンセル</button>');
+  return `<div class="hand-popup">
+    <div class="hand-popup-title">${TYPES[card.type].icon} ${esc(card.name)}
+      <span class="muted" style="font-size:12px">${stageLabel(card)}</span></div>
+    <div class="btn-row">${btns.join('')}</div>
+  </div>`;
 }
 
-// ---------- プレイヤー操作 ----------
+function attackSheetHTML() {
+  if (B.uiSheet !== 'attack' || B.phase !== 'player' || !B.player.active) return '';
+  const p = B.player;
+  const card = CARD_MAP[p.active.cardId];
+  const rows = card.attacks.map((a, i) => {
+    const ok = p.active.energy >= a.cost && !p.active.paralysis && !isFirstOverallTurn();
+    const reason = isFirstOverallTurn() ? '先攻1ターン目は攻撃できません'
+      : p.active.paralysis ? 'まひで使えません'
+      : p.active.energy < a.cost ? `エネルギーがあと${a.cost - p.active.energy}個必要です` : '';
+    return `<button class="attack-row" data-act="attack" data-idx="${i}" ${ok ? '' : 'disabled'}>
+      <span class="atk-cost">${energyDots(a.cost, card)}</span>
+      <span class="atk-main">${esc(a.name)}
+        ${a.text ? `<small>${esc(a.text)}</small>` : ''}
+        ${reason ? `<small>${reason}</small>` : ''}</span>
+      <span class="atk-big-dmg">${a.damage || ''}</span>
+    </button>`;
+  }).join('');
+  const canRetreat = !p.retreatUsed && !p.active.paralysis && p.bench.length > 0
+    && p.active.energy >= card.retreat;
+  const retreatReason = p.retreatUsed ? '（使用済み）' : p.active.paralysis ? '（まひ）'
+    : !p.bench.length ? '（ベンチがいない）'
+    : p.active.energy < card.retreat ? `（エネルギー不足）` : '';
+  return `<div class="sheet-backdrop"></div>
+  <div class="sheet" role="dialog" aria-label="ワザ選択">
+    <div class="sheet-grip"></div>
+    <div class="sheet-title">${TYPES[card.type].icon} ${esc(card.name)}
+      <span class="muted">HP ${Math.max(0, p.active.hp)}/${card.hp}・エネルギー${p.active.energy}個</span></div>
+    ${rows}
+    <div class="btn-row">
+      <button class="btn accent" data-act="retreat" ${canRetreat ? '' : 'disabled'}>
+        にげる（コスト${card.retreat}）${retreatReason}</button>
+      <button class="btn" data-act="detail-active">詳細</button>
+      <button class="btn" data-act="close-sheet">閉じる</button>
+    </div>
+  </div>`;
+}
+
+function logSheetHTML() {
+  if (B.uiSheet !== 'log') return '';
+  return `<div class="sheet-backdrop"></div>
+  <div class="sheet" role="dialog" aria-label="対戦ログ">
+    <div class="sheet-grip"></div>
+    <div class="sheet-title">📜 対戦ログ</div>
+    <div class="log-list">${B.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>
+    <div class="btn-row"><button class="btn primary" data-act="close-sheet">閉じる</button></div>
+  </div>`;
+}
+
+function renderBattle() {
+  if (!B) return;
+  const p = B.player, c = B.cpu;
+  const turnPill = B.phase === 'setup' ? '準備中'
+    : B.phase === 'promote' ? '繰り出し'
+    : B.phase === 'over' ? '対戦終了'
+    : B.current === 'player' ? 'あなたのターン' : '相手のターン';
+  const latest = B.log[0] || '';
+  const centerBand = B.pending
+    ? `<div class="center-band pending">
+        <span class="turn-pill mine">${esc(turnPill)}</span>
+        <span class="center-msg">${esc(B.pending.hint || '対象を選んでね')}</span>
+        <button class="cancel-btn" data-act="cancel">キャンセル</button>
+      </div>`
+    : `<button class="center-band" data-act="open-log" aria-label="対戦ログを開く">
+        <span class="turn-pill ${B.current === 'player' && B.phase === 'player' ? 'mine' : ''}">${esc(turnPill)}</span>
+        <span class="center-msg">${esc(latest)}</span>
+        <span class="log-hint">ログ ›</span>
+      </button>`;
+  const ezAvailable = B.phase === 'player' && p.energyAvailable;
+  const ezSub = B.pending?.type === 'attachEnergy' ? '付け先のモンスターをタップ'
+    : ezAvailable ? 'タップして付け先を選ぶ'
+    : B.phase === 'setup' ? '対戦開始後に使えます'
+    : B.phase === 'player' ? 'このターンは使用済み' : '相手のターンです';
+  const rightBtn = B.phase === 'setup'
+    ? `<button class="turn-end-btn" data-act="begin" ${p.active ? '' : 'disabled'}>対戦開始！</button>`
+    : B.phase === 'player'
+      ? '<button class="turn-end-btn" data-act="end">ターン終了</button>'
+      : `<button class="turn-end-btn" disabled>${B.phase === 'over' ? '対戦終了' : B.phase === 'promote' ? '繰り出し中' : '相手のターン'}</button>`;
+  const resultOverlay = B.phase === 'over' ? `
+    <div class="result-overlay">
+      <div class="result-card ${B.result === 'player' ? 'win' : ''}">
+        <div class="big">${B.result === 'player' ? '🎉 勝利！' : B.result === 'cpu' ? '敗北…' : '引き分け'}</div>
+        <p>${esc(B.rewardText || '')}</p>
+        <p class="muted" style="font-size:12.5px">通算 ${save.record.win}勝 ${save.record.loss}敗</p>
+        <div class="btn-row">
+          <button class="btn primary" data-act="rematch">もう一戦</button>
+          <button class="btn" data-act="home">ホームへ</button>
+        </div>
+      </div>
+    </div>` : '';
+  $('#battle-root').innerHTML = `
+    <div class="opp-bar">
+      <span class="opp-name">${esc(B.cpuName)}</span>
+      ${pointsHTML(c)}
+      <span class="opp-counts">手札${c.hand.length}・デッキ${c.deck.length}</span>
+      <button class="quit-btn" data-act="quit">やめる</button>
+    </div>
+    <div class="bench-row">${[0, 1, 2].map((i) => monSlotHTML('cpu', c.bench[i], `cpu-bench-${i}`, 'mini')).join('')}</div>
+    <div class="active-row">${monSlotHTML('cpu', c.active, 'cpu-active', 'active')}</div>
+    ${centerBand}
+    <div class="active-row">${monSlotHTML('player', p.active, 'player-active', 'active')}</div>
+    <div class="bench-row mine">${[0, 1, 2].map((i) => monSlotHTML('player', p.bench[i], `player-bench-${i}`, 'mini')).join('')}</div>
+    <div class="action-row">
+      <button class="energy-zone ${ezAvailable || B.pending?.type === 'attachEnergy' ? 'available' : ''}"
+        data-act="attach" ${ezAvailable || B.pending?.type === 'attachEnergy' ? '' : 'disabled'}>
+        <span class="ez-orb">${TYPES[p.energyType].icon}</span>
+        <span class="ez-label">エネルギーゾーン<span class="ez-sub">${ezSub}</span></span>
+      </button>
+      ${rightBtn}
+    </div>
+    ${handFanHTML()}
+    ${handPopupHTML()}
+    ${attackSheetHTML()}
+    ${logSheetHTML()}
+    ${resultOverlay}`;
+  B.lastEvolveUid = null;
+}
+
+// ---------- プレイヤー操作（すべてタップ） ----------
+function monDetail(key, mon) {
+  const card = CARD_MAP[mon.cardId];
+  const status = [mon.poison ? 'どく' : '', mon.paralysis ? 'まひ' : ''].filter(Boolean).join('・');
+  showModal(`${cardHTML(card, { hpNow: mon.hp })}
+    <p class="center muted">${key === 'player' ? 'あなた' : B.cpuName}のモンスター／
+    HP ${Math.max(0, mon.hp)}/${card.hp}／エネルギー${mon.energy}個${status ? `／${status}` : ''}</p>`);
+}
+
 async function onBattleClick(e) {
   if (!B) return;
-  const handEl = e.target.closest('[data-hand]');
-  const monEl = e.target.closest('[data-mon]');
-  const actEl = e.target.closest('[data-act]');
   const p = B.player;
 
-  if (handEl && (B.phase === 'setup' || B.phase === 'player')) {
-    B.selectedHand = Number(handEl.dataset.hand); B.pending = null; renderBattle(); return;
+  // シートの背景タップで閉じる
+  if (e.target.classList?.contains('sheet-backdrop')) {
+    B.uiSheet = null; renderBattle(); return;
   }
+
+  // 手札タップ：選択 / 再タップで解除
+  const handEl = e.target.closest('[data-hand]');
+  if (handEl && (B.phase === 'setup' || B.phase === 'player')) {
+    const idx = Number(handEl.dataset.hand);
+    B.selectedHand = B.selectedHand === idx ? null : idx;
+    B.pending = null; B.uiSheet = null; renderBattle(); return;
+  }
+
+  // 空きスロットタップ：選択中の たねをそのまま出す
+  const emptyEl = e.target.closest('[data-empty]');
+  if (emptyEl && selectedBasic()) {
+    const id = p.hand[B.selectedHand];
+    if (emptyEl.dataset.empty === 'active' && B.phase === 'setup' && !p.active) {
+      p.active = makeInst(id, 0);
+      blog(`${CARD_MAP[id].name}をバトル場に出した。`);
+    } else if (emptyEl.dataset.empty === 'bench' && p.bench.length < 3) {
+      p.bench.push(makeInst(id, B.phase === 'setup' ? 0 : B.turn));
+      blog(`${CARD_MAP[id].name}をベンチに出した。`);
+    } else return;
+    p.hand.splice(B.selectedHand, 1); B.selectedHand = null; renderBattle(); return;
+  }
+
+  // 場のモンスタータップ
+  const monEl = e.target.closest('[data-mon]');
   if (monEl) {
     const [key, uidStr] = monEl.dataset.mon.split(':');
     const uid = Number(uidStr);
@@ -895,10 +1047,19 @@ async function onBattleClick(e) {
         await resolveAttack('player', pend.attackIdx, uid);
         return;
       }
+      return;
     }
+    // 自分のバトル場タップ → ワザシート。それ以外は詳細表示
+    if (B.phase === 'player' && key === 'player' && p.active?.uid === uid) {
+      B.selectedHand = null; B.uiSheet = 'attack'; renderBattle(); return;
+    }
+    const mon = findMon(key, uid);
+    if (mon) monDetail(key, mon);
     return;
   }
-  if (!actEl) return;
+
+  const actEl = e.target.closest('[data-act]');
+  if (!actEl || actEl.disabled) return;
   const act = actEl.dataset.act;
   if (act === 'quit') {
     if (B.phase === 'over' || confirm('対戦をやめますか？（負けにはなりません）')) {
@@ -909,6 +1070,10 @@ async function onBattleClick(e) {
   if (act === 'home') { B = null; navigate('home'); return; }
   if (act === 'rematch') { startBattle(B.level); return; }
   if (act === 'cancel') { B.pending = null; renderBattle(); return; }
+  if (act === 'deselect') { B.selectedHand = null; renderBattle(); return; }
+  if (act === 'open-log') { B.uiSheet = 'log'; renderBattle(); return; }
+  if (act === 'close-sheet') { B.uiSheet = null; renderBattle(); return; }
+  if (act === 'detail-active' && p.active) { monDetail('player', p.active); return; }
   if (act === 'begin' && B.phase === 'setup' && p.active) {
     blog('対戦開始！');
     await beginTurn(B.firstPlayer);
@@ -930,20 +1095,24 @@ async function onBattleClick(e) {
   if (act === 'detail-hand') { cardDetail(CARD_MAP[p.hand[sel]]); return; }
   if (B.phase !== 'player') return;
   if (act === 'attach') {
+    if (B.pending?.type === 'attachEnergy') { B.pending = null; renderBattle(); return; }
     B.pending = { type: 'attachEnergy', hint: 'エネルギーを付けるモンスターをタップ' };
-    B.selectedHand = null; renderBattle(); return;
+    B.selectedHand = null; B.uiSheet = null; renderBattle(); return;
   }
   if (act === 'retreat') {
+    B.uiSheet = null;
     B.pending = { type: 'retreat', hint: '入れ替えるベンチのモンスターをタップ' };
     renderBattle(); return;
   }
   if (act === 'end') {
-    B.phase = 'anim'; blog('あなたはターンを終了した。'); renderBattle();
+    B.phase = 'anim'; B.uiSheet = null; B.selectedHand = null; B.pending = null;
+    blog('あなたはターンを終了した。'); renderBattle();
     await endTurn('player'); return;
   }
   if (act === 'attack') {
     const idx = Number(actEl.dataset.idx);
     const attack = CARD_MAP[p.active.cardId].attacks[idx];
+    B.uiSheet = null;
     if (attack.effect?.type === 'benchDamage' && B.cpu.bench.length) {
       B.pending = { type: 'benchDamage', attackIdx: idx, hint: 'ダメージを与える相手ベンチをタップ' };
       renderBattle(); return;

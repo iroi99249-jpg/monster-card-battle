@@ -3,43 +3,61 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#11151c">
+<meta name="theme-color" content="#55d6f5">
 <title>モンスターカードバトル | NEXUS MONSTER CARDS</title>
 <meta name="description" content="パックを開けてカードを集め、20枚デッキを組んでCPUと対戦するオリジナルカードゲーム。">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="phone">
 <header id="topbar">
   <div class="logo">NEXUS<span>MONSTER CARDS</span></div>
   <div class="wallet">
-    <span class="wallet-item" title="パックチケット">🎟️ <b id="wallet-tickets">0</b></span>
-    <span class="wallet-item" title="コイン">🪙 <b id="wallet-coins">0</b></span>
+    <span class="wallet-item" title="パックチケット"><span class="wallet-ico ticket">🎟️</span><b id="wallet-tickets">0</b></span>
+    <span class="wallet-item" title="コイン"><span class="wallet-ico coin">🪙</span><b id="wallet-coins">0</b></span>
+    <button class="help-btn" data-nav="help" aria-label="遊び方">？</button>
   </div>
 </header>
 
 <main id="app">
   <!-- ホーム -->
   <section id="screen-home" class="screen">
-    <div class="hero">
+    <div class="home-hero">
       <h1>モンスターカードバトル</h1>
       <p>パックを開けて集めて、デッキを組んで対戦しよう。</p>
+      <div class="pack-stage" aria-hidden="true">
+        <div class="fan-card fan-left"></div>
+        <div class="fan-card fan-right"></div>
+        <div class="pack3d">
+          <div class="pack3d-top">NEXUS</div>
+          <div class="pack3d-emblem">
+            <svg viewBox="0 0 100 100"><path d="M50 6 L61 38 L95 38 L67 58 L77 92 L50 71 L23 92 L33 58 L5 38 L39 38 Z" fill="#ffd34d" stroke="#fff" stroke-width="4"/></svg>
+          </div>
+          <div class="pack3d-name">モンスターカード</div>
+          <div class="pack3d-sub">ブースターパック・5枚入り</div>
+        </div>
+      </div>
       <div class="hero-stats" id="home-stats"></div>
     </div>
     <div class="home-actions">
-      <button class="big-btn primary" data-nav="battle-setup">⚔️ 対戦する</button>
-      <button class="big-btn" data-nav="pack">🎴 パックを開ける</button>
-      <button class="big-btn" data-nav="deck">🃏 デッキ構築</button>
-      <button class="big-btn" data-nav="collection">📚 コレクション</button>
+      <button class="big-btn primary" data-nav="pack"><span class="big-btn-ico">🎴</span>パックを開ける</button>
+      <button class="big-btn battle" data-nav="battle-setup"><span class="big-btn-ico">⚔️</span>対戦する</button>
     </div>
-    <div class="panel">
-      <h2>チケット交換</h2>
-      <p class="muted">コイン100枚でパックチケット1枚と交換できます。</p>
-      <button id="buy-ticket" class="btn accent">🪙100 → 🎟️1 交換する</button>
+    <div class="home-sub-actions">
+      <button class="sub-btn" data-nav="collection">📚 コレクション</button>
+      <button class="sub-btn" data-nav="deck">🃏 デッキ構築</button>
+      <button class="sub-btn" data-nav="help">❓ 遊び方</button>
     </div>
-    <div class="panel danger-zone">
-      <h2>データ</h2>
+    <div class="panel exchange-panel">
+      <div>
+        <h2>チケット交換</h2>
+        <p class="muted">コイン100枚でパックチケット1枚と交換できます。</p>
+      </div>
+      <button id="buy-ticket" class="btn accent">🪙100 → 🎟️1</button>
+    </div>
+    <div class="data-zone">
       <p class="muted">セーブデータはこのブラウザに保存されます。</p>
-      <button id="reset-save" class="btn danger">セーブデータをリセット</button>
+      <button id="reset-save" class="reset-link">セーブデータをリセット</button>
     </div>
   </section>
 
@@ -47,11 +65,16 @@
   <section id="screen-pack" class="screen hidden">
     <h1 class="screen-title">パック開封</h1>
     <div class="pack-visual" id="pack-visual">
-      <div class="pack-art">🎴</div>
-      <div class="pack-name">モンスターカード<br>ブースターパック</div>
-      <div class="pack-sub">1パック5枚入り</div>
+      <div class="pack3d pack3d-large">
+        <div class="pack3d-top">NEXUS</div>
+        <div class="pack3d-emblem">
+          <svg viewBox="0 0 100 100"><path d="M50 6 L61 38 L95 38 L67 58 L77 92 L50 71 L23 92 L33 58 L5 38 L39 38 Z" fill="#ffd34d" stroke="#fff" stroke-width="4"/></svg>
+        </div>
+        <div class="pack3d-name">モンスターカード</div>
+        <div class="pack3d-sub">ブースターパック・5枚入り</div>
+      </div>
     </div>
-    <button id="open-pack" class="big-btn primary">🎟️1枚で開ける</button>
+    <button id="open-pack" class="big-btn primary wide">🎟️1枚で開ける</button>
     <div id="pack-result" class="pack-result"></div>
     <div class="panel">
       <h2>排出率</h2>
@@ -97,6 +120,14 @@
     <h1 class="screen-title">対戦相手を選ぶ</h1>
     <div id="cpu-choices"></div>
     <p class="muted center">勝つとコインがもらえます。つよいCPUに勝つとチケットも獲得！</p>
+    <div class="panel tap-guide">
+      <h2>対戦の操作（タップだけ）</h2>
+      <ul>
+        <li>手札のカードをタップ → 出す・進化・使うボタンが出ます</li>
+        <li>自分のバトル場をタップ → ワザ・にげるを選べます</li>
+        <li>エネルギーゾーンをタップ → 付け先をタップで確定</li>
+      </ul>
+    </div>
   </section>
 
   <!-- 対戦 -->
@@ -110,6 +141,14 @@
     <div class="panel help-text">
       <h2>目的</h2>
       <p>相手のモンスターをきぜつさせてポイントを集め、先に<b>3ポイント</b>取った方が勝ちです。通常モンスターは1ポイント、EXは2ポイントです。バトル場に出せるモンスターがいなくなった場合も負けになります。</p>
+      <h2>操作（すべてタップ）</h2>
+      <ul>
+        <li>手札のカードをタップすると浮き上がり、「ベンチに出す」「進化させる」「使う」などのボタンが出ます</li>
+        <li>自分のバトル場のカードをタップすると、ワザと「にげる」のシートが開きます</li>
+        <li>エネルギーゾーン（左下の丸いボタン）をタップしてから、付けたいモンスターをタップします</li>
+        <li>対象を選ぶ場面では、選べるカードが光ります。タップで確定です</li>
+        <li>中央のメッセージ帯をタップすると対戦ログが見られます</li>
+      </ul>
       <h2>準備</h2>
       <p>デッキ20枚から手札を5枚引きます（たねモンスターが必ず入ります）。たね1体をバトル場に出して対戦開始です。ベンチには最大3体まで出せます。</p>
       <h2>自分のターンにできること</h2>
@@ -131,13 +170,13 @@
 </main>
 
 <nav id="bottom-nav">
-  <button data-nav="home"><span>🏠</span>ホーム</button>
-  <button data-nav="pack"><span>🎴</span>パック</button>
-  <button data-nav="battle-setup"><span>⚔️</span>対戦</button>
-  <button data-nav="deck"><span>🃏</span>デッキ</button>
-  <button data-nav="collection"><span>📚</span>図鑑</button>
-  <button data-nav="help"><span>❓</span>遊び方</button>
+  <button data-nav="home"><span class="nav-ico">🏠</span>ホーム</button>
+  <button data-nav="pack"><span class="nav-ico">🎴</span>パック</button>
+  <button data-nav="collection"><span class="nav-ico">📚</span>コレクション</button>
+  <button data-nav="deck"><span class="nav-ico">🃏</span>デッキ</button>
+  <button data-nav="battle-setup"><span class="nav-ico">⚔️</span>対戦</button>
 </nav>
+</div>
 
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-box">
