@@ -340,18 +340,37 @@ const packVibrate = (pattern) => {
 };
 const isPackRare = (card) => card.rarity === 'ex' || card.rarity === 'star';
 
-// 裂け目: 白い内側の層をジグザグ縁のSVGで描く。進行度に応じて幅と高さが広がる
+// 裂け目: 銀箔の内側を、細かく不規則な破れ縁のSVGで描く。
+// 進行度に応じて幅（裂けた長さ）と高さ（開き）が広がる。歯のような大きな三角は避ける。
 function packRipSVG() {
-  const top = [];
-  const bottom = [];
-  for (let x = 0; x <= 158; x += 7) {
-    const tooth = (x / 7) % 2 === 0;
-    top.push(`${x},${tooth ? 9 : 1}`);
-    bottom.unshift(`${x},${tooth ? 27 : 35}`);
+  // 決定的な擬似乱数で、毎回同じ「破れ方」にする
+  const jitter = (i, salt) => {
+    const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
+    return (v - Math.floor(v)) * 2 - 1; // -1..1
+  };
+  const W = 316, step = 5;
+  const top = [], bottom = [], seam = [];
+  for (let x = 0, i = 0; x <= W; x += step, i++) {
+    top.push(`${x},${(13.5 + jitter(i, 1) * 2.6).toFixed(1)}`);
+    bottom.unshift(`${x},${(22.5 + jitter(i, 2) * 2.6).toFixed(1)}`);
+    seam.push(`${x},${(18 + jitter(i, 3) * 1.6).toFixed(1)}`);
   }
-  const mid = [];
-  for (let x = 0; x <= 158; x += 7) mid.push(`${x},${(x / 7) % 2 === 0 ? 20 : 15}`);
-  return `<svg viewBox="0 0 158 36" preserveAspectRatio="none" aria-hidden="true"><polygon points="${top.concat(bottom).join(' ')}" fill="#f6f9f7" stroke="#b9cbc4" stroke-width="1"/><polyline points="${mid.join(' ')}" fill="none" stroke="rgba(14,90,109,.22)" stroke-width="1.4"/></svg>`;
+  return `<svg viewBox="0 0 ${W} 36" preserveAspectRatio="none" aria-hidden="true">`
+    + `<defs><linearGradient id="pack-rip-foil" x1="0" y1="0" x2="0" y2="1">`
+    + `<stop offset="0" stop-color="#d7e0e2"/><stop offset=".45" stop-color="#aebfc4"/>`
+    + `<stop offset=".72" stop-color="#cfd9dc"/><stop offset="1" stop-color="#93a8ae"/></linearGradient></defs>`
+    + `<polygon points="${top.concat(bottom).join(' ')}" fill="url(#pack-rip-foil)" stroke="rgba(70,95,102,.55)" stroke-width=".7"/>`
+    + `<polyline points="${seam.join(' ')}" fill="none" stroke="rgba(70,95,102,.35)" stroke-width=".8"/></svg>`;
+}
+
+// EX/★をめくった瞬間の小さな光の粒（決定的な角度・距離）
+function packBurstHTML() {
+  const parts = Array.from({ length: 10 }, (_, i) => {
+    const angle = Math.round(i * 36 + (i % 3) * 9 - 12);
+    const dist = 74 + (i % 4) * 16;
+    return `<i style="--a:${angle}deg;--d:${dist}px"></i>`;
+  }).join('');
+  return `<span class="pack-burst" aria-hidden="true">${parts}</span>`;
 }
 
 // 裂け切った瞬間の「ビリッ」音。WebAudioでノイズを合成（外部ファイルなし）。
@@ -525,8 +544,11 @@ function renderPackFlow() {
     const ghosts = Array.from({ length: Math.min(remaining, 3) }, (_, i) =>
       packCardBackHTML(null, { ghost: true, style: `--i:${i + 1}` })).join('');
     const rare = isPackRare(card);
+    const justFlipped = packFlow.justFlipped;
+    // NEWは下部バッジの1つだけ。カード内のnew-badgeは付けない（名前行に被るため）
     const main = packFlow.faceUp
-      ? `<div class="pack-reveal-front ${packFlow.justFlipped ? 'flip-in' : ''}">${cardHTML(card, { owned, isNew: packFlow.news[packFlow.index] })}</div>`
+      ? `<div class="pack-reveal-front ${justFlipped ? 'flip-in' : ''}">${cardHTML(card, { owned })}</div>`
+        + (rare && justFlipped ? packBurstHTML() : '')
       : packCardBackHTML(card);
     const dots = Array.from({ length: 5 }, (_, i) =>
       `<i class="${i < packFlow.index || (i === packFlow.index && packFlow.faceUp) ? 'done' : i === packFlow.index ? 'current' : ''}"></i>`).join('');
@@ -535,9 +557,9 @@ function renderPackFlow() {
       <div class="pack-reveal-stage ${packFlow.justTorn ? 'emerging' : ''}">
         <div class="pack-reveal-stack" data-pack-card>
           ${ghosts}
-          <div class="pack-reveal-main" data-pack-main>${main}</div>
+          <div class="pack-reveal-main ${packFlow.justAdvanced ? 'next-in' : ''}" data-pack-main>${main}</div>
           ${packFlow.faceUp && (rare || packFlow.news[packFlow.index])
-            ? `<div class="pack-reveal-badges">${rare ? `<span class="rarity-banner rarity-${card.rarity}">${RARITIES[card.rarity].label}</span>` : ''}${packFlow.news[packFlow.index] ? '<span class="new-banner">NEW</span>' : ''}</div>`
+            ? `<div class="pack-reveal-badges ${justFlipped ? 'stamp-in' : ''}">${rare ? `<span class="rarity-banner rarity-${card.rarity}">${RARITIES[card.rarity].label}</span>` : ''}${packFlow.news[packFlow.index] ? '<span class="new-banner">NEW</span>' : ''}</div>`
             : ''}
         </div>
       </div>
@@ -548,6 +570,7 @@ function renderPackFlow() {
     </div>`;
     packFlow.justFlipped = false;
     packFlow.justTorn = false;
+    packFlow.justAdvanced = false;
     instruction.textContent = '';
     progress.innerHTML = '';
     result.innerHTML = '';
@@ -624,22 +647,40 @@ function tearPackOpen(dir = 1) {
     packFlow.faceUp = false;
     packFlow.justTorn = true;
     renderPackFlow();
-  }, packReducedMotion() ? 60 : 650);
+  }, packReducedMotion() ? 60 : 580);
 }
 
 function revealPackCard() {
-  if (packFlow.phase !== 'reveal') return;
+  if (packFlow.phase !== 'reveal' || packFlow.leaving) return;
   if (Date.now() < packFlow.lockUntil) return;
   const reduced = packReducedMotion();
   if (!packFlow.faceUp) {
     packFlow.faceUp = true;
     packFlow.justFlipped = true;
-    packFlow.lockUntil = Date.now() + (reduced ? 0 : 480);
+    packFlow.lockUntil = Date.now() + (reduced ? 0 : 540);
     if (isPackRare(CARD_MAP[packFlow.ids[packFlow.index]])) packVibrate([12, 40, 12]);
   } else if (packFlow.index < 4) {
-    packFlow.index += 1;
-    packFlow.faceUp = false;
-    packFlow.lockUntil = Date.now() + (reduced ? 0 : 220);
+    const advance = () => {
+      packFlow.leaving = false;
+      packFlow.index += 1;
+      packFlow.faceUp = false;
+      packFlow.justAdvanced = true;
+      renderPackFlow();
+    };
+    if (reduced) { advance(); return; }
+    // 大きく飛ばさず、短く横へ滑って消えてから次カードを定位置に出す
+    packFlow.leaving = true;
+    packFlow.lockUntil = Date.now() + 260;
+    const visual = $('#pack-visual');
+    const main = visual ? visual.querySelector('[data-pack-main]') : null;
+    const badges = visual ? visual.querySelector('.pack-reveal-badges') : null;
+    if (main) main.classList.add('leaving');
+    if (badges) badges.classList.add('leaving');
+    setTimeout(() => {
+      if (packFlow.phase !== 'reveal' || !packFlow.leaving) return;
+      advance();
+    }, 190);
+    return;
   } else {
     packFlow.phase = 'complete';
     packFlow.faceUp = true;
@@ -655,6 +696,7 @@ function closePackScene() {
 
 function skipPackReveal() {
   if (packFlow.phase !== 'tear' && packFlow.phase !== 'reveal') return;
+  packFlow.leaving = false;
   packFlow.phase = 'complete';
   packFlow.faceUp = true;
   packFlow.index = 4;
@@ -1633,9 +1675,10 @@ function init() {
       const main = packVisual.querySelector('[data-pack-main]');
       if (!main) return;
       main.classList.remove('snapping');
-      const tx = Math.max(-160, Math.min(24, dx));
+      const tx = Math.max(-72, Math.min(18, dx));
       main.style.setProperty('--swipe-x', `${tx}px`);
-      main.style.setProperty('--swipe-rot', `${tx * 0.035}deg`);
+      main.style.setProperty('--swipe-rot', `${tx * 0.018}deg`);
+      main.style.setProperty('--swipe-opacity', `${1 - Math.min(0.3, Math.abs(tx) / 240)}`);
     }
   });
   const endPackGesture = (e, cancelled) => {
@@ -1679,6 +1722,7 @@ function init() {
         main.classList.add('snapping');
         main.style.setProperty('--swipe-x', '0px');
         main.style.setProperty('--swipe-rot', '0deg');
+        main.style.setProperty('--swipe-opacity', '1');
       }
     }
   };
