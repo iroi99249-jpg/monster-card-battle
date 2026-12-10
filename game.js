@@ -345,6 +345,9 @@ function renderDeck() {
     return `<div class="deck-row"><span>${TYPES[c.type].icon} ${esc(c.name)} <span class="muted">(${stageLabel(c)})</span></span>
       <span>×${n} <button data-deck-remove="${id}" aria-label="1枚外す">−</button></span></div>`;
   }).join('') || '<p class="muted">まだカードが入っていません</p>';
+  const ownedCount = CARDS.reduce((sum, c) => sum + (save.collection[c.id] || 0), 0);
+  const poolHeading = document.querySelector('#screen-deck .sub-title');
+  if (poolHeading) poolHeading.textContent = `所持カード（${ownedCount}枚・タップで追加）`;
   $('#deck-pool').innerHTML = CARDS.filter((c) => (save.collection[c.id] || 0) > 0).map((c) => {
     const inDeck = counts[c.id] || 0;
     return cardHTML(c, {
