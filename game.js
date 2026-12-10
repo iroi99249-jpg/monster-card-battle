@@ -439,13 +439,14 @@ function beginPackOpening() {
 
 function tearPackOpen() {
   if (packFlow.phase !== 'tear') return;
+  packFlow.phase = 'tearing';
   const visual = $('#pack-visual');
   visual.classList.add('is-tearing');
   $('#open-pack').disabled = true;
   const handle = visual.querySelector('.pack-tear-handle');
   if (handle) handle.disabled = true;
   setTimeout(() => {
-    if (packFlow.phase !== 'tear') return;
+    if (packFlow.phase !== 'tearing') return;
     packFlow.phase = 'reveal';
     packFlow.index = 0;
     packFlow.faceUp = false;
@@ -1367,12 +1368,10 @@ function init() {
   });
   $('#battle-root').addEventListener('click', onBattleClick);
   $('#open-pack').addEventListener('click', openPack);
-  $('#pack-visual').addEventListener('click', (e) => {
-    if (e.target.closest('[data-pack-tear]')) tearPackOpen();
-  });
   $('#pack-visual').addEventListener('pointerdown', (e) => {
     if (packFlow.phase !== 'tear' || !e.target.closest('[data-pack-gesture]')) return;
-    packSwipeStart = { x: e.clientX, y: e.clientY };
+    packSwipeStart = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture unavailable */ }
   });
   $('#pack-visual').addEventListener('pointerup', (e) => {
     if (!packSwipeStart || packFlow.phase !== 'tear') { packSwipeStart = null; return; }
