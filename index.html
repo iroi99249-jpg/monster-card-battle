@@ -60,25 +60,36 @@
 
   <!-- パック -->
   <section id="screen-pack" class="screen hidden">
-    <h1 class="screen-title">パック開封</h1>
-    <div class="pack-visual" id="pack-visual">
-      <div class="pack3d pack3d-large">
-        <div class="pack-band"></div>
-        <div class="pack3d-top">NEXUS</div>
-        <div class="pack3d-name">モンスターカード</div>
-        <div class="pack3d-emblem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></div>
-        <div class="pack3d-sub">ブースターパック<br>5枚入り</div>
+    <div class="pack-page-heading">
+      <div>
+        <p class="eyebrow">NEXUS BOOSTER</p>
+        <h1 class="screen-title">パックを開ける</h1>
+      </div>
+      <div class="pack-ticket-counter"><span>🎟️</span><b id="pack-ticket-label">10</b></div>
+    </div>
+    <div class="pack-step-row">
+      <span id="pack-step" class="pack-step">PACK SELECT</span>
+      <span class="pack-step-note">1パック・全5枚</span>
+    </div>
+    <div class="pack-visual" id="pack-visual" aria-live="polite">
+      <div class="pack-pedestal">
+        <div class="pack-aura"></div>
+        <div class="pack3d pack3d-large">
+          <div class="pack-band"></div>
+          <div class="pack3d-top">NEXUS</div>
+          <div class="pack3d-name">モンスターカード</div>
+          <div class="pack3d-emblem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></div>
+          <div class="pack3d-sub">ブースターパック<br>5枚入り</div>
+        </div>
       </div>
     </div>
-    <button id="open-pack" class="big-btn primary wide">チケット1枚で開ける</button>
-    <div id="pack-result" class="pack-result"></div>
-    <div class="panel">
-      <h2>排出率</h2>
-      <div id="pack-rates"></div>
-    </div>
+    <p id="pack-instruction" class="pack-instruction">パックを選んで開封しよう。</p>
+    <div id="pack-progress" class="pack-progress" aria-label="開封の進行状況"></div>
+    <button id="open-pack" class="big-btn primary wide">パックを開ける</button>
+    <div id="pack-result" class="pack-result" aria-live="polite"></div>
   </section>
 
-  <!-- コレクション -->
+<!-- コレクション -->
   <section id="screen-collection" class="screen hidden">
     <h1 class="screen-title">コレクション <span id="collection-count" class="muted"></span></h1>
     <div class="filters">
