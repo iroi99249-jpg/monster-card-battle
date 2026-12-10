@@ -834,32 +834,55 @@ body.in-battle #screen-battle{max-width:none;width:100%;margin:0}
 .pack-rates .rate-row span:first-child{font-weight:800;color:var(--ink);flex:none}
 
 /* --- 裂く --- */
-.pack-tear-stage{--tear-x:0px;--tear-y:0px;--tear-rot:0deg;--tear-progress:0;position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.pack-tear-stage{--tear-x:0px;--tear-y:0px;--tear-rot:0deg;--tear-progress:0;--rip-sign:1;position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.pack-tear-stage[data-rip-dir="-1"]{--rip-sign:-1}
 .pack-tear-wrap{position:relative;width:158px;height:240px;transform:rotate(-2deg) scale(.9)}
-.pack-tear-wrap .pack-tear-body{position:absolute;inset:0;width:100%;height:100%;transform:none}
+/* 本体は抵抗でわずかに引っ張られる */
+.pack-tear-wrap .pack-tear-body{position:absolute;inset:0;width:100%;height:100%;transform:translate(calc(var(--tear-x) * .06),calc(var(--tear-progress) * 4px)) rotate(calc(var(--tear-rot) * .15))}
+/* 引きが強くなると本体が震える */
+.pack-tear-stage.straining .pack-tear-body{animation:packStrain .09s ease-in-out infinite alternate}
+@keyframes packStrain{from{translate:0 0}to{translate:1px -1px}}
+/* 裂け目: 白い内側の層。進行度で幅（裂けた長さ）と高さ（開き）が広がる */
+.pack-rip{position:absolute;z-index:4;top:30px;left:0;width:calc(var(--tear-progress) * 100%);height:calc(4px + var(--tear-progress) * 30px);overflow:hidden;pointer-events:none}
+.pack-rip svg{position:absolute;left:0;top:0;width:158px;height:100%;display:block}
+.pack-tear-stage[data-rip-dir="-1"] .pack-rip{left:auto;right:0}
+.pack-tear-stage[data-rip-dir="-1"] .pack-rip svg{left:auto;right:0}
+/* ミシン目: 裂けた部分から消え、残りだけが表示される */
+.pack-perf{position:absolute;z-index:4;top:37px;right:0;width:calc((1 - var(--tear-progress)) * 100%);border-top:2px dashed rgba(255,255,255,.85);pointer-events:none}
+.pack-tear-stage[data-rip-dir="-1"] .pack-perf{right:auto;left:0}
 .pack-tear-wrap .pack-tear-body::before{display:none}
 .pack-stack-preview{position:absolute;left:50%;top:6px;transform:translate(-50%,26px);z-index:0}
 .pack-stack-preview .pack-card-back.ghost{position:absolute;left:50%;top:0;transform:translateX(-50%)}
 .pack-stack-preview .pack-card-back.ghost:nth-child(2){transform:translateX(-46%) rotate(3deg)}
 #screen-pack .pack-visual.is-tearing .pack-stack-preview{transform:translate(-50%,-52px);transition:transform .6s cubic-bezier(.2,.75,.3,1)}
 #screen-pack .pack-visual.is-tearing .pack-tear-body{transform:translateY(30px) rotate(3deg);opacity:.55;transition:transform .6s ease,opacity .6s ease}
-.pack-strip{position:absolute;z-index:5;top:0;left:0;right:0;height:38px;background:var(--teal-dark);border-bottom:2px dashed rgba(255,255,255,.85);border-radius:6px 6px 0 0;transform:translate(var(--tear-x),var(--tear-y)) rotate(var(--tear-rot));transform-origin:12% 100%;pointer-events:none}
+/* 帯は引くほどめくれ上がり（回転＋持ち上がり）、影が強くなる */
+.pack-strip{position:absolute;z-index:5;top:0;left:0;right:0;height:38px;background:var(--teal-dark);border-radius:6px 6px 0 0;transform:translate(calc(var(--tear-x) * .35),calc(var(--tear-y) - var(--tear-progress) * 22px)) rotate(calc(var(--tear-rot) - var(--rip-sign) * var(--tear-progress) * 10deg));transform-origin:12% 100%;box-shadow:0 2px 4px rgba(26,43,51,.12);box-shadow:0 calc(2px + var(--tear-progress) * 14px) calc(4px + var(--tear-progress) * 18px) rgba(26,43,51,calc(.12 + var(--tear-progress) * .26));pointer-events:none}
+.pack-tear-stage[data-rip-dir="-1"] .pack-strip{transform-origin:88% 100%}
 .pack-strip::before{content:"";position:absolute;inset:0 0 auto 0;height:10px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.4) 0 6px,transparent 6px 12px)}
 .pack-strip-label{position:absolute;left:12px;bottom:5px;font-size:10px;font-weight:800;letter-spacing:.14em;color:rgba(255,255,255,.85)}
-#screen-pack .pack-visual.is-tearing .pack-strip{transition:transform .55s cubic-bezier(.2,.75,.3,1),opacity .55s ease;opacity:0}
-.pack-tear-stage.snapping .pack-strip{transition:transform .28s ease}
-.pack-tear-handle{position:absolute;z-index:6;top:8px;right:-14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--teal);font-size:11px;font-weight:900;padding:9px 12px;min-height:40px;box-shadow:var(--card-shadow);transform:translateX(calc(var(--tear-x) * .55))}
-.pack-tear-stage.snapping .pack-tear-handle{transition:transform .28s ease}
+/* 裂け切ったら帯が回転しながら飛ぶ */
+#screen-pack .pack-visual.is-tearing .pack-strip{transform:translate(var(--tear-x),var(--tear-y)) rotate(var(--tear-rot));transition:transform .55s cubic-bezier(.2,.75,.3,1),opacity .55s ease;opacity:0}
+/* 途中で離したら裂け目が閉じて戻る */
+.pack-tear-stage.snapping .pack-strip,
+.pack-tear-stage.snapping .pack-rip,
+.pack-tear-stage.snapping .pack-perf,
+.pack-tear-stage.snapping .pack-tear-body,
+.pack-tear-stage.snapping .pack-tear-handle{transition:transform .28s ease,width .28s ease,height .28s ease}
+.pack-tear-handle{position:absolute;z-index:6;top:2px;right:-16px;width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--teal);display:grid;place-items:center;padding:0;box-shadow:var(--card-shadow);transform:translateX(calc(var(--tear-x) * .55))}
+.pack-tear-handle svg{width:18px;height:18px}
 .pack-tear-hint{position:absolute;z-index:6;bottom:12px;left:0;right:0;text-align:center;color:var(--muted);font-size:11.5px;font-weight:700;pointer-events:none}
 
 /* --- カード出現・めくり --- */
-.pack-reveal-stage{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.pack-reveal-stage{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .pack-reveal-stage.emerging .pack-reveal-stack{animation:packEmerge .55s cubic-bezier(.2,.75,.3,1) both}
 @keyframes packEmerge{from{transform:translateY(52px);opacity:0}to{transform:none;opacity:1}}
-.pack-reveal-stack{--swipe-x:0px;--swipe-rot:0deg;position:relative;width:clamp(168px,48vw,218px);aspect-ratio:.72;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+/* カード幅は画面幅と高さの両方で制限し、ステージ内に余白を持って収める。
+   バッジはカードに重ねるので高さ計算に含めなくてよい */
+.pack-reveal-stack{--swipe-x:0px;--swipe-rot:0deg;position:relative;width:min(44vw,29dvh,188px);aspect-ratio:.72;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .pack-card-back{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;width:100%;height:100%;border:4px solid #fff;border-radius:12px;background:var(--teal-dark);color:#fff;box-shadow:var(--card-shadow);overflow:hidden;padding:0}
 .pack-card-back::before{content:"";position:absolute;inset:8px;border:1px solid rgba(255,255,255,.45);border-radius:8px;pointer-events:none}
-.pack-card-back.ghost{position:absolute;inset:0;z-index:0;transform:translate(calc(var(--i,1) * 7px),calc(var(--i,1) * -5px)) rotate(calc(var(--i,1) * 2.4deg));box-shadow:none}
+.pack-card-back.ghost{position:absolute;inset:0;z-index:0;transform:translate(calc(var(--i,1) * 4px),calc(var(--i,1) * -3px)) rotate(calc(var(--i,1) * 1.1deg));box-shadow:none;background:var(--teal);opacity:.5}
 .pack-stack-preview .pack-card-back.ghost{width:132px;height:184px;aspect-ratio:auto}
 .pack-card-back .back-emblem{display:grid;place-items:center;width:62px;height:62px;border:2px solid rgba(255,255,255,.8);border-radius:50%}
 .pack-card-back .back-emblem svg{width:32px;height:32px}
@@ -881,7 +904,7 @@ body.in-battle #screen-battle{max-width:none;width:100%;margin:0}
 @keyframes packFlipIn{from{transform:rotateY(88deg) scale(.94)}to{transform:rotateY(0) scale(1)}}
 .pack-reveal-front .card{--cw:100%;width:100%;height:100%;font-size:clamp(12px,3.2vw,15px);border-radius:12px;padding:7px;overflow:hidden}
 .pack-reveal-front .card-art svg{height:auto;aspect-ratio:100/58}
-.pack-reveal-badges{display:flex;gap:8px;align-items:center;min-height:28px}
+.pack-reveal-badges{position:absolute;z-index:3;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;white-space:nowrap;pointer-events:none}
 .rarity-banner{font-size:13px;font-weight:900;letter-spacing:.08em;padding:5px 14px;border-radius:6px;background:var(--yamabuki);color:var(--ink)}
 .rarity-banner.rarity-star{background:var(--ink);color:var(--yamabuki)}
 .new-banner{font-size:13px;font-weight:900;letter-spacing:.1em;padding:5px 12px;border-radius:6px;background:var(--danger);color:#fff}
@@ -912,10 +935,9 @@ body.in-battle #screen-battle{max-width:none;width:100%;margin:0}
 }
 @media(max-width:380px){
   #screen-pack{gap:8px}
-  #screen-pack .pack-visual{height:248px;min-height:248px}
+  #screen-pack .pack-visual{height:clamp(248px,42dvh,400px);min-height:248px}
   #screen-pack .pack3d-large{transform:rotate(-2deg) scale(.8)}
   .pack-tear-wrap{transform:rotate(-2deg) scale(.8)}
-  .pack-reveal-stack{width:164px}
   .pack-complete-grid{gap:5px}
   .pack-complete-grid .card{font-size:9px}
 }
@@ -923,7 +945,13 @@ body.in-battle #screen-battle{max-width:none;width:100%;margin:0}
   .pack-reveal-stage.emerging .pack-reveal-stack,
   .pack-reveal-front.flip-in,
   .pack-card-back.rare-glow::after,
+  .pack-tear-stage.straining .pack-tear-body,
   .rare-spark{animation:none!important}
+  .pack-tear-stage.snapping .pack-strip,
+  .pack-tear-stage.snapping .pack-rip,
+  .pack-tear-stage.snapping .pack-perf,
+  .pack-tear-stage.snapping .pack-tear-body,
+  .pack-tear-stage.snapping .pack-tear-handle{transition:none!important}
   #screen-pack .pack-visual.is-tearing .pack-strip,
   #screen-pack .pack-visual.is-tearing .pack-stack-preview,
   #screen-pack .pack-visual.is-tearing .pack-tear-body{transition:none!important}
