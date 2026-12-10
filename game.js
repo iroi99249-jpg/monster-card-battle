@@ -303,9 +303,13 @@ function refreshWallet() {
   $('#wallet-coins').textContent = save.coins;
 }
 const SCREENS = ['home', 'pack', 'collection', 'deck', 'battle-setup', 'battle', 'help'];
+let currentScreen = 'home';
 function navigate(name) {
+  currentScreen = name;
   for (const s of SCREENS) $(`#screen-${s}`).classList.toggle('hidden', s !== name);
   document.body.classList.toggle('in-battle', name === 'battle');
+  // 没入開封シーンはパック画面にいる間だけ表示する（戻れば同じ段階を復元）
+  if (name !== 'pack') document.body.classList.remove('in-pack-scene');
   document.querySelectorAll('#bottom-nav button').forEach((b) =>
     b.classList.toggle('active', b.dataset.nav === name || (name === 'battle' && b.dataset.nav === 'battle-setup')));
   if (name === 'home') renderHome();
@@ -327,7 +331,7 @@ function renderHome() {
 // ---------- パック開封フロー ----------
 // idle → tear → tearing → reveal → complete
 // 抽選・チケット消費・コレクション加算は beginPackOpening の1回だけ。
-let packFlow = { phase: 'idle', ids: [], news: [], index: 0, faceUp: false, beganAt: 0, lockUntil: 0, justFlipped: false, justTorn: false };
+let packFlow = { phase: 'idle', ids: [], news: [], index: 0, faceUp: false, beganAt: 0, lockUntil: 0, justFlipped: false, justTorn: false, justBegan: false };
 
 const packReducedMotion = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -387,9 +391,45 @@ function packTearSound() {
   } catch { /* 音が出なくても開封は続行 */ }
 }
 
+// ドラッグ中のかすかな擦れ音。進行度が進んだ分だけ短く鳴らす（控えめ）。
+let packDragSoundAt = 0;
+let packDragSoundProgress = 0;
+function packDragSound(progress) {
+  if (packReducedMotion()) return;
+  const nowMs = Date.now();
+  if (progress <= packDragSoundProgress + 0.04 || nowMs - packDragSoundAt < 80) return;
+  packDragSoundAt = nowMs;
+  packDragSoundProgress = progress;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    packAudioCtx = packAudioCtx || new AC();
+    const ctx = packAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime;
+    const duration = 0.06;
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 1.2;
+    band.frequency.value = 1500 + progress * 1400;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.035, now);
+    gain.gain.linearRampToValueAtTime(0, now + duration);
+    source.connect(band).connect(gain).connect(ctx.destination);
+    source.start(now);
+    source.stop(now + duration);
+  } catch { /* 音が出なくても開封は続行 */ }
+}
+
 function packGraphic(cls = '') {
   return `<div class="pack3d pack3d-large ${cls}">
     <div class="pack-band"></div>
+    <div class="pack-foil" aria-hidden="true"></div>
     <div class="pack3d-top">NEXUS</div>
     <div class="pack3d-name">モンスターカード</div>
     <div class="pack3d-emblem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></div>
@@ -424,11 +464,14 @@ function renderPackFlow() {
   const rates = $('#pack-rates');
   $('#pack-ticket-label').textContent = save.tickets;
   renderPackRates();
-  if (rates) rates.classList.toggle('hidden', packFlow.phase !== 'idle' && packFlow.phase !== 'complete');
+  if (rates) rates.classList.toggle('hidden', packFlow.phase !== 'idle');
+  // 開封中は没入シーン（全画面）。idleでは通常UIに戻る
+  const inScene = packFlow.phase !== 'idle';
+  document.body.classList.toggle('in-pack-scene', inScene && currentScreen === 'pack');
+  visual.classList.toggle('is-tearing', packFlow.phase === 'tearing');
 
   if (packFlow.phase === 'idle') {
     step.textContent = 'パック選択';
-    visual.classList.remove('is-tearing');
     visual.innerHTML = `<div class="pack-pedestal">${packGraphic()}</div>`;
     instruction.textContent = 'チケット1枚で、カードが5枚入っています。';
     progress.innerHTML = '';
@@ -438,33 +481,36 @@ function renderPackFlow() {
     return;
   }
 
+  // 没入シーン共通の骨格: 右上にスキップ/閉じるだけ、下部にヒント1行
+  const sceneTop = packFlow.phase === 'complete'
+    ? '<button type="button" class="pack-scene-close" data-pack-close>閉じる</button>'
+    : '<button type="button" class="pack-scene-close" data-pack-skip>スキップ</button>';
+
   if (packFlow.phase === 'tear' || packFlow.phase === 'tearing') {
     const tearing = packFlow.phase === 'tearing';
-    step.textContent = tearing ? '開封中' : '開封';
-    visual.classList.toggle('is-tearing', tearing);
-    visual.innerHTML = `<div class="pack-tear-stage" data-pack-gesture data-rip-dir="1">
-      <div class="pack-tear-wrap">
-        <div class="pack-stack-preview" aria-hidden="true">${packCardBackHTML(null, { ghost: true })}${packCardBackHTML(null, { ghost: true })}</div>
-        ${packGraphic('pack-tear-body')}
-        <div class="pack-rip" aria-hidden="true">${packRipSVG()}</div>
-        <div class="pack-perf" aria-hidden="true"></div>
-        <div class="pack-strip" data-pack-strip aria-hidden="true"><span class="pack-strip-label">切り取り線</span></div>
-        <button class="pack-tear-handle" type="button" data-pack-tear ${tearing ? 'disabled' : ''}
-          aria-label="パックを裂いて開ける"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h13M13 6l6 6-6 6"/></svg></button>
+    const entered = packFlow.justBegan;
+    packFlow.justBegan = false;
+    visual.innerHTML = `<div class="pack-scene ${entered ? 'scene-enter' : ''}">
+      ${sceneTop}
+      <div class="pack-tear-stage" data-pack-gesture data-rip-dir="1">
+        <div class="pack-tear-wrap" data-pack-tear role="button" tabindex="0" aria-label="パックを裂いて開ける">
+          <div class="pack-stack-preview" aria-hidden="true">${packCardBackHTML(null, { ghost: true })}${packCardBackHTML(null, { ghost: true })}</div>
+          ${packGraphic('pack-tear-body')}
+          <div class="pack-rip" aria-hidden="true">${packRipSVG()}</div>
+          <div class="pack-perf" aria-hidden="true"></div>
+          <div class="pack-strip" data-pack-strip aria-hidden="true"></div>
+        </div>
       </div>
-      <span class="pack-tear-hint">上部を横に引いて裂く</span>
+      <p class="pack-scene-hint">${tearing ? '' : '横に引いて裂く（タップでも開けられます）'}</p>
     </div>`;
-    instruction.textContent = tearing ? '開封中…' : '帯を横に引いて裂くか、タップで開けられます。';
+    instruction.textContent = '';
     progress.innerHTML = '';
-    result.innerHTML = tearing ? '' : '<button type="button" class="pack-skip" data-pack-skip>一気に見る</button>';
-    action.textContent = tearing ? '開封中…' : 'タップして開ける';
+    result.innerHTML = '';
     action.disabled = tearing;
     return;
   }
 
   if (packFlow.phase === 'reveal') {
-    step.textContent = 'カード確認';
-    visual.classList.remove('is-tearing');
     const id = packFlow.ids[packFlow.index];
     const card = CARD_MAP[id];
     const owned = save.collection[id] || 0;
@@ -475,45 +521,52 @@ function renderPackFlow() {
     const main = packFlow.faceUp
       ? `<div class="pack-reveal-front ${packFlow.justFlipped ? 'flip-in' : ''}">${cardHTML(card, { owned, isNew: packFlow.news[packFlow.index] })}</div>`
       : packCardBackHTML(card);
-    visual.innerHTML = `<div class="pack-reveal-stage ${packFlow.justTorn ? 'emerging' : ''}">
-      <div class="pack-reveal-stack" data-pack-card>
-        ${ghosts}
-        <div class="pack-reveal-main" data-pack-main>${main}</div>
-        ${packFlow.faceUp && (rare || packFlow.news[packFlow.index])
-          ? `<div class="pack-reveal-badges">${rare ? `<span class="rarity-banner rarity-${card.rarity}">${RARITIES[card.rarity].label}</span>` : ''}${packFlow.news[packFlow.index] ? '<span class="new-banner">NEW</span>' : ''}</div>`
-          : ''}
+    const dots = Array.from({ length: 5 }, (_, i) =>
+      `<i class="${i < packFlow.index || (i === packFlow.index && packFlow.faceUp) ? 'done' : i === packFlow.index ? 'current' : ''}"></i>`).join('');
+    visual.innerHTML = `<div class="pack-scene">
+      ${sceneTop}
+      <div class="pack-reveal-stage ${packFlow.justTorn ? 'emerging' : ''}">
+        <div class="pack-reveal-stack" data-pack-card>
+          ${ghosts}
+          <div class="pack-reveal-main" data-pack-main>${main}</div>
+          ${packFlow.faceUp && (rare || packFlow.news[packFlow.index])
+            ? `<div class="pack-reveal-badges">${rare ? `<span class="rarity-banner rarity-${card.rarity}">${RARITIES[card.rarity].label}</span>` : ''}${packFlow.news[packFlow.index] ? '<span class="new-banner">NEW</span>' : ''}</div>`
+            : ''}
+        </div>
       </div>
+      <div class="pack-scene-progress"><span class="pack-scene-dots">${dots}</span><span>${packFlow.index + 1} / 5</span></div>
+      <p class="pack-scene-hint">${packFlow.faceUp
+        ? (packFlow.index < 4 ? '左にスワイプ、またはタップで次へ' : 'タップで結果へ')
+        : 'タップしてめくる'}</p>
     </div>`;
     packFlow.justFlipped = false;
     packFlow.justTorn = false;
-    instruction.textContent = packFlow.faceUp
-      ? (packFlow.index < 4 ? '左にスワイプ、またはタップで次のカードへ。' : 'タップで結果へ。')
-      : 'カードをタップしてめくる。';
-    progress.innerHTML = `<span class="pack-progress-text">${packFlow.index + 1} / 5</span>
-      <span class="pack-progress-bar"><i style="width:${(packFlow.index + 1) * 20}%"></i></span>`;
-    result.innerHTML = '<button type="button" class="pack-skip" data-pack-skip>一気に見る</button>';
-    action.textContent = !packFlow.faceUp ? 'カードをめくる'
-      : packFlow.index < 4 ? '次のカードへ' : '5枚の結果を見る';
+    instruction.textContent = '';
+    progress.innerHTML = '';
+    result.innerHTML = '';
     action.disabled = false;
     return;
   }
 
-  step.textContent = '開封完了';
-  visual.classList.remove('is-tearing');
-  visual.innerHTML = `<div class="pack-opened-stage">
-    <div class="pack-opened-wrapper" aria-hidden="true"><span class="pack-opened-seam"></span></div>
-    <div class="pack-opened-label">開封完了<small>5枚をコレクションに追加しました</small></div>
+  // complete: 同じ没入シーンで結果を見せる
+  visual.innerHTML = `<div class="pack-scene">
+    ${sceneTop}
+    <div class="pack-complete-scene">
+      <p class="pack-complete-title">開封完了</p>
+      <div class="pack-complete-grid">${packFlow.ids.map((id, i) => cardHTML(CARD_MAP[id], {
+        owned: save.collection[id] || 0, isNew: packFlow.news[i], small: true, attrs: `data-detail="${id}"`,
+      })).join('')}</div>
+      <div class="pack-complete-actions">
+        <button type="button" class="pack-scene-btn primary" data-pack-again ${save.tickets < 1 ? 'disabled' : ''}>もう1パック</button>
+        <button type="button" class="pack-scene-btn" data-nav="collection">コレクションを見る</button>
+        <button type="button" class="pack-scene-btn" data-pack-close>閉じる</button>
+      </div>
+      ${save.tickets < 1 ? '<p class="pack-scene-note">チケットがありません</p>' : ''}
+    </div>
   </div>`;
-  instruction.textContent = '今回のカードです。';
-  progress.innerHTML = `<span class="pack-progress-text">5 / 5</span>
-    <span class="pack-progress-bar"><i style="width:100%"></i></span>`;
-  result.innerHTML = `<div class="pack-complete">
-    <div class="pack-complete-grid">${packFlow.ids.map((id, i) => cardHTML(CARD_MAP[id], {
-      owned: save.collection[id] || 0, isNew: packFlow.news[i], small: true, attrs: `data-detail="${id}"`,
-    })).join('')}</div>
-    <div class="pack-complete-actions"><button class="btn accent" data-nav="collection">コレクションを見る</button></div>
-  </div>`;
-  action.textContent = save.tickets > 0 ? 'もう1パック開ける' : 'チケットがありません';
+  instruction.textContent = '';
+  progress.innerHTML = '';
+  result.innerHTML = '';
   action.disabled = save.tickets < 1;
 }
 
@@ -530,7 +583,8 @@ function beginPackOpening() {
   save.tickets -= 1;
   for (const id of ids) save.collection[id] = (save.collection[id] || 0) + 1;
   persist();
-  packFlow = { phase: 'tear', ids, news, index: 0, faceUp: false, beganAt: Date.now(), lockUntil: 0, justFlipped: false, justTorn: false };
+  packFlow = { phase: 'tear', ids, news, index: 0, faceUp: false, beganAt: Date.now(), lockUntil: 0, justFlipped: false, justTorn: false, justBegan: true };
+  packDragSoundProgress = 0;
   refreshWallet();
   renderPackFlow();
 }
@@ -552,10 +606,10 @@ function tearPackOpen(dir = 1) {
     stage.style.setProperty('--tear-y', '-64px');
   }
   $('#open-pack').disabled = true;
-  const handle = visual.querySelector('.pack-tear-handle');
-  if (handle) handle.disabled = true;
-  const skip = $('#pack-result [data-pack-skip]');
+  const skip = visual.querySelector('[data-pack-skip]');
   if (skip) skip.disabled = true;
+  const hint = visual.querySelector('.pack-scene-hint');
+  if (hint) hint.textContent = '';
   setTimeout(() => {
     if (packFlow.phase !== 'tearing') return;
     packFlow.phase = 'reveal';
@@ -583,6 +637,12 @@ function revealPackCard() {
     packFlow.phase = 'complete';
     packFlow.faceUp = true;
   }
+  renderPackFlow();
+}
+
+function closePackScene() {
+  if (packFlow.phase !== 'complete') return;
+  packFlow = { phase: 'idle', ids: [], news: [], index: 0, faceUp: false, beganAt: 0, lockUntil: 0, justFlipped: false, justTorn: false, justBegan: false };
   renderPackFlow();
 }
 
@@ -1469,12 +1529,21 @@ function init() {
     if (Date.now() < packSuppressClickUntil) return;
     const skipPack = e.target.closest('[data-pack-skip]');
     if (skipPack) { skipPackReveal(); return; }
+    const closePack = e.target.closest('[data-pack-close]');
+    if (closePack) { closePackScene(); return; }
+    const againPack = e.target.closest('[data-pack-again]');
+    if (againPack) { beginPackOpening(); return; }
     const flipPackCard = e.target.closest('[data-pack-flip]');
     if (flipPackCard) { revealPackCard(); return; }
     const nextPackCard = e.target.closest('[data-pack-main]');
     if (nextPackCard && packFlow.phase === 'reveal' && packFlow.faceUp) { revealPackCard(); return; }
     const tearPackButton = e.target.closest('[data-pack-tear]');
-    if (tearPackButton) { tearPackOpen(); return; }
+    if (tearPackButton && packFlow.phase === 'tear') {
+      // パック自体のタップで開ける。開始直後の連打では裂けないようにする
+      if (Date.now() - packFlow.beganAt < 350) return;
+      tearPackOpen(1);
+      return;
+    }
     const nav = e.target.closest('[data-nav]');
     if (nav) { navigate(nav.dataset.nav); return; }
     const detail = e.target.closest('[data-detail]');
@@ -1502,21 +1571,26 @@ function init() {
   });
   $('#battle-root').addEventListener('click', onBattleClick);
   $('#open-pack').addEventListener('click', openPack);
-  // パック開封ジェスチャ: 裂く（横スワイプ・指追従）と、表カードの左スワイプ
+  // パック開封ジェスチャ: 裂く（横スワイプ・指追従・3Dチルト）と、表カードの左スワイプ
   const packVisual = $('#pack-visual');
-  // 裂く閾値: パック幅（約142px）の半分強まで引く
-  const TEAR_THRESHOLD_X = 80;
-  const TEAR_THRESHOLD_Y = 64;
+  packVisual.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-pack-tear]')
+      && packFlow.phase === 'tear' && Date.now() - packFlow.beganAt >= 350) {
+      e.preventDefault();
+      tearPackOpen(1);
+    }
+  });
   packVisual.addEventListener('pointerdown', (e) => {
     if (packFlow.phase === 'tear' && e.target.closest('[data-pack-gesture]')) {
-      // ドラッグ開始はパック上半分全体（＋ハンドル）で受け付ける
+      // ドラッグ開始はパック上半分全体で受け付ける
       const wrap = packVisual.querySelector('.pack-tear-wrap');
       const rect = wrap ? wrap.getBoundingClientRect() : null;
-      const onHandle = e.target.closest('[data-pack-tear]');
       const onUpperPack = rect && e.clientX >= rect.left - 24 && e.clientX <= rect.right + 24
         && e.clientY >= rect.top - 16 && e.clientY <= rect.top + rect.height * 0.62;
-      if (!onHandle && !onUpperPack) return;
-      packSwipeStart = { kind: 'tear', x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+      if (!onUpperPack) return;
+      // 裂け切る距離はパック幅の6割程度
+      const thresholdX = rect ? Math.max(90, rect.width * 0.6) : 144;
+      packSwipeStart = { kind: 'tear', x: e.clientX, y: e.clientY, pointerId: e.pointerId, thresholdX, thresholdY: rect ? rect.height * 0.42 : 150 };
     } else if (packFlow.phase === 'reveal' && packFlow.faceUp && e.target.closest('[data-pack-card]')) {
       packSwipeStart = { kind: 'next', x: e.clientX, y: e.clientY, pointerId: e.pointerId };
     } else return;
@@ -1532,46 +1606,59 @@ function init() {
       stage.classList.remove('snapping');
       // 横方向を主、縦は下方向のみ少し許容。
       // 進行度に応じて裂け目（白い内側層）が開き、ミシン目が消え、帯がめくれ上がる
-      const tx = Math.max(-170, Math.min(170, dx));
-      const ty = Math.max(0, Math.min(70, dy * 0.5));
-      const progress = Math.min(1, Math.max(Math.abs(dx) / TEAR_THRESHOLD_X, dy / TEAR_THRESHOLD_Y));
+      const tx = Math.max(-260, Math.min(260, dx));
+      const ty = Math.max(0, Math.min(90, dy * 0.5));
+      const progress = Math.min(1, Math.max(Math.abs(dx) / packSwipeStart.thresholdX, dy / packSwipeStart.thresholdY));
       if (dx < -6) stage.dataset.ripDir = '-1';
       else if (dx > 6) stage.dataset.ripDir = '1';
       stage.classList.toggle('straining', progress >= 0.55);
+      stage.classList.toggle('dragging', progress > 0.02);
       stage.style.setProperty('--tear-x', `${tx}px`);
       stage.style.setProperty('--tear-y', `${ty}px`);
       stage.style.setProperty('--tear-rot', `${tx * 0.07}deg`);
       stage.style.setProperty('--tear-progress', `${progress}`);
+      // パック全体の3Dチルトと箔の光沢移動
+      stage.style.setProperty('--tilt-y', `${Math.max(-14, Math.min(14, dx * 0.07))}deg`);
+      stage.style.setProperty('--tilt-x', `${Math.max(-8, Math.min(8, -dy * 0.05))}deg`);
+      stage.style.setProperty('--foil-x', `${50 + Math.max(-60, Math.min(60, dx * 0.35))}%`);
+      packDragSound(progress);
     } else if (packSwipeStart.kind === 'next' && packFlow.phase === 'reveal') {
       const main = packVisual.querySelector('[data-pack-main]');
       if (!main) return;
       main.classList.remove('snapping');
-      const tx = Math.max(-130, Math.min(24, dx));
+      const tx = Math.max(-160, Math.min(24, dx));
       main.style.setProperty('--swipe-x', `${tx}px`);
       main.style.setProperty('--swipe-rot', `${tx * 0.035}deg`);
     }
   });
   const endPackGesture = (e, cancelled) => {
     if (!packSwipeStart || e.pointerId !== packSwipeStart.pointerId) return;
-    const { kind } = packSwipeStart;
+    const { kind, thresholdX, thresholdY } = packSwipeStart;
     const dx = e.clientX - packSwipeStart.x;
     const dy = e.clientY - packSwipeStart.y;
     packSwipeStart = null;
     if (kind === 'tear' && packFlow.phase === 'tear') {
-      if (!cancelled && (Math.abs(dx) >= TEAR_THRESHOLD_X || dy >= TEAR_THRESHOLD_Y)) {
+      if (!cancelled && (Math.abs(dx) >= thresholdX || dy >= thresholdY)) {
         packSuppressClickUntil = Date.now() + 300;
         tearPackOpen(dx < 0 ? -1 : 1);
         return;
       }
+      // ドラッグした場合は直後のクリック（タップ開封）を抑止する
+      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) packSuppressClickUntil = Date.now() + 300;
+      packDragSoundProgress = 0;
       // 途中で離したら裂け目が閉じて帯が戻る
       const stage = packVisual.querySelector('[data-pack-gesture]');
       if (stage) {
         stage.classList.remove('straining');
+        stage.classList.remove('dragging');
         stage.classList.add('snapping');
         stage.style.setProperty('--tear-x', '0px');
         stage.style.setProperty('--tear-y', '0px');
         stage.style.setProperty('--tear-rot', '0deg');
         stage.style.setProperty('--tear-progress', '0');
+        stage.style.setProperty('--tilt-x', '0deg');
+        stage.style.setProperty('--tilt-y', '0deg');
+        stage.style.setProperty('--foil-x', '50%');
       }
     } else if (kind === 'next' && packFlow.phase === 'reveal' && packFlow.faceUp) {
       if (!cancelled && dx <= -64) {
@@ -1579,6 +1666,7 @@ function init() {
         revealPackCard();
         return;
       }
+      if (Math.abs(dx) > 12) packSuppressClickUntil = Date.now() + 300;
       const main = packVisual.querySelector('[data-pack-main]');
       if (main) {
         main.classList.add('snapping');
