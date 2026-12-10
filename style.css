@@ -631,8 +631,6 @@ button,select,input,[tabindex]{touch-action:manipulation}
 }
 #screen-pack .pack-result .card{--cw:100%;width:100%;font-size:clamp(8px,1.5vw,12px);padding:4px}
 #screen-pack .pack-result .card-art svg{aspect-ratio:100/58;height:auto}
-#pack-rates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
-
 /* ---- コレクション／デッキのグリッド ---- */
 .card-grid{
   grid-template-columns:repeat(auto-fill,minmax(min(100%,112px),1fr));
@@ -742,7 +740,6 @@ body.in-battle #screen-battle{max-width:none;width:100%;margin:0}
   #bottom-nav button{font-size:9.5px}
   #screen-pack .pack-result{grid-template-columns:repeat(3,minmax(0,1fr))}
   #screen-pack .pack-result .card{font-size:10px}
-  #pack-rates{grid-template-columns:1fr}
 }
 
 /* ---- 広い画面 ---- */
