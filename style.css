@@ -1133,3 +1133,123 @@ body.in-pack-scene #bottom-nav{visibility:hidden}
   #screen-pack .pack-visual.scene-mode .pack-tear-stage.snapping .pack-tear-wrap{transition:none!important}
   .pack-scene-hint{transition:none!important}
 }
+
+
+/* ===== パック開封の物理質感・仕上げ =====
+   既存の操作・当選処理は維持し、見た目とフィードバックのみ強化。 */
+#screen-pack .pack-visual.scene-mode{
+  background:
+    radial-gradient(ellipse 78% 42% at 50% 43%,rgba(90,157,171,.2),transparent 72%),
+    radial-gradient(ellipse 110% 70% at 50% 48%,#1c4652 0%,var(--mat) 58%,#091c24 100%);
+}
+#screen-pack .pack-visual.scene-mode::before{
+  display:block;content:"";position:absolute;left:50%;top:50%;
+  width:min(94vw,520px);height:min(94vw,520px);transform:translate(-50%,-50%);
+  border:1px solid rgba(220,239,242,.08);border-radius:50%;
+  box-shadow:0 0 0 24px rgba(220,239,242,.018),0 0 0 52px rgba(220,239,242,.012);
+  pointer-events:none;
+}
+#screen-pack .pack-visual.scene-mode .pack-tear-wrap .pack-tear-body{
+  border-radius:calc(var(--pack-w)*.035);
+  background-color:#12677a;
+  background-image:
+    linear-gradient(108deg,rgba(255,255,255,.23) 0%,rgba(255,255,255,.04) 17%,transparent 34%,rgba(0,0,0,.10) 72%,rgba(255,255,255,.12) 100%),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,rgba(0,0,0,.018) 1px 2px);
+  box-shadow:
+    0 28px 54px rgba(0,0,0,.48),
+    inset 0 0 0 1px rgba(255,255,255,.27),
+    inset calc(var(--pack-w)*.045) 0 calc(var(--pack-w)*.08) rgba(255,255,255,.09),
+    inset calc(var(--pack-w)*-.05) 0 calc(var(--pack-w)*.09) rgba(0,0,0,.19);
+  transform:
+    translate(calc(var(--tear-x)*.06),calc(var(--tear-progress)*4px))
+    rotate(calc(var(--tear-rot)*.15))
+    scaleX(calc(1 - var(--tear-progress)*.012));
+  transform-origin:center;
+}
+#screen-pack .pack-visual.scene-mode .pack-tear-body .pack-foil{
+  display:block;position:absolute;inset:0;z-index:2;pointer-events:none;
+  border-radius:inherit;
+  background:
+    linear-gradient(112deg,transparent 12%,rgba(255,255,255,.04) 27%,rgba(255,255,255,.32) 43%,rgba(255,255,255,.07) 51%,transparent 68%),
+    repeating-linear-gradient(92deg,rgba(255,255,255,.035) 0 1px,transparent 1px 13px);
+  background-size:250% 100%,100% 100%;
+  background-position:var(--foil-x) 0,0 0;
+  mix-blend-mode:screen;
+  opacity:.82;
+}
+#screen-pack .pack-visual.scene-mode .pack-tear-wrap::after{
+  content:"";position:absolute;inset:2px;z-index:3;border-radius:inherit;
+  border:1px solid rgba(224,247,249,.2);pointer-events:none;
+  box-shadow:inset 0 0 18px rgba(255,255,255,.05);
+}
+#screen-pack .pack-visual.scene-mode .pack-strip{
+  background:
+    repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 1px,transparent 1px 4px),
+    linear-gradient(100deg,#0a3945,#167287 42%,#0b4654);
+  box-shadow:0 14px 22px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.24);
+}
+#screen-pack .pack-visual.scene-mode .pack-rip{
+  filter:drop-shadow(0 3px 2px rgba(0,0,0,.32));
+}
+#screen-pack .pack-visual.scene-mode .pack-stack-preview .pack-card-back.ghost{
+  border:5px solid #e9f0ed;
+  box-shadow:0 10px 22px rgba(0,0,0,.24);
+}
+#screen-pack .pack-visual.scene-mode.is-tearing .pack-stack-preview{
+  animation:packStackExtract .58s cubic-bezier(.18,.78,.24,1) both;
+}
+@keyframes packStackExtract{
+  0%{transform:translate(-50%,calc(var(--pack-w)*.15)) scale(.94);filter:brightness(.8)}
+  35%{transform:translate(-50%,calc(var(--pack-w)*-.20)) scale(1.02);filter:brightness(1.18)}
+  70%{transform:translate(-50%,calc(var(--pack-w)*-.28)) scale(1.07);filter:brightness(1.04)}
+  100%{transform:translate(-50%,calc(var(--pack-w)*-.24)) scale(1.06);filter:none}
+}
+#screen-pack .pack-visual.scene-mode .pack-reveal-stack{
+  filter:drop-shadow(0 25px 30px rgba(0,0,0,.32));
+}
+#screen-pack .pack-visual.scene-mode .pack-reveal-front .card,
+#screen-pack .pack-visual.scene-mode .pack-card-back{
+  border:5px solid #f4f4ef;
+  box-shadow:
+    0 25px 48px rgba(0,0,0,.48),
+    0 2px 0 rgba(255,255,255,.8),
+    inset 0 0 0 1px rgba(26,43,51,.14);
+}
+#screen-pack .pack-visual.scene-mode .pack-reveal-front .card{
+  position:relative;
+  transform-style:preserve-3d;
+}
+#screen-pack .pack-visual.scene-mode .pack-reveal-front .card::after{
+  content:"";position:absolute;inset:0;z-index:20;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(118deg,transparent 25%,rgba(255,255,255,.22) 46%,rgba(255,255,255,.055) 54%,transparent 70%);
+  background-size:240% 100%;background-position:140% 0;
+  opacity:0;mix-blend-mode:screen;
+}
+#screen-pack .pack-visual.scene-mode .pack-reveal-front.flip-in .card::after{
+  animation:cardFoilSweep .72s ease .16s both;
+}
+@keyframes cardFoilSweep{
+  0%{background-position:140% 0;opacity:0}
+  22%{opacity:.9}
+  100%{background-position:-80% 0;opacity:0}
+}
+#screen-pack .pack-visual.scene-mode .pack-card-back{
+  background:
+    linear-gradient(135deg,rgba(255,255,255,.13),transparent 35%,rgba(0,0,0,.12)),
+    repeating-linear-gradient(45deg,rgba(255,255,255,.025) 0 1px,transparent 1px 5px),
+    var(--teal-dark);
+}
+#screen-pack .pack-visual.scene-mode .pack-reveal-main.leaving{
+  transform:translateX(-82px) rotate(-5deg) scale(.96);
+}
+#screen-pack .pack-visual.scene-mode .pack-reveal-front .card::before{
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.6),inset 0 0 0 4px rgba(26,43,51,.04);
+}
+#screen-pack .pack-visual.scene-mode .pack-complete-grid .card{
+  border:3px solid #f3f2ec;
+  box-shadow:0 13px 26px rgba(0,0,0,.42),0 2px 0 rgba(255,255,255,.6);
+}
+@media(prefers-reduced-motion:reduce){
+  #screen-pack .pack-visual.scene-mode.is-tearing .pack-stack-preview,
+  #screen-pack .pack-visual.scene-mode .pack-reveal-front.flip-in .card::after{animation:none!important}
+}
