@@ -385,28 +385,110 @@ function packTearSound() {
     const ctx = packAudioCtx;
     if (ctx.state === 'suspended') ctx.resume();
     const now = ctx.currentTime;
-    const duration = 0.34;
+    // フィルムが裂ける高域ノイズ + 袋がたわむ低い紙鳴りを重ねる。
+    const duration = 0.52;
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    for (let i = 0; i < data.length; i++) {
+      const envelope = Math.pow(1 - i / data.length, 1.8);
+      data[i] = (Math.random() * 2 - 1) * envelope;
+    }
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const band = ctx.createBiquadFilter();
     band.type = 'bandpass';
-    band.Q.value = 0.8;
-    band.frequency.setValueAtTime(2600, now);
-    band.frequency.exponentialRampToValueAtTime(650, now + duration);
+    band.Q.value = 0.72;
+    band.frequency.setValueAtTime(3400, now);
+    band.frequency.exponentialRampToValueAtTime(420, now + duration);
     const gain = ctx.createGain();
-    // 破れる感じの不規則な音量変化（控えめな音量）
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.16, now + 0.03);
-    gain.gain.linearRampToValueAtTime(0.05, now + 0.1);
-    gain.gain.linearRampToValueAtTime(0.13, now + 0.16);
-    gain.gain.linearRampToValueAtTime(0.04, now + 0.24);
+    gain.gain.linearRampToValueAtTime(0.13, now + 0.025);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.12);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.21);
+    gain.gain.linearRampToValueAtTime(0.035, now + 0.36);
     gain.gain.linearRampToValueAtTime(0, now + duration);
     source.connect(band).connect(gain).connect(ctx.destination);
     source.start(now);
     source.stop(now + duration);
+
+    // シールが剥がれる瞬間の低い「ペリッ」という胴鳴り。
+    const low = ctx.createOscillator();
+    low.type = 'triangle';
+    low.frequency.setValueAtTime(118, now);
+    low.frequency.exponentialRampToValueAtTime(54, now + 0.22);
+    const lowGain = ctx.createGain();
+    lowGain.gain.setValueAtTime(0.0001, now);
+    lowGain.gain.exponentialRampToValueAtTime(0.045, now + 0.018);
+    lowGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    low.connect(lowGain).connect(ctx.destination);
+    low.start(now);
+    low.stop(now + 0.25);
+  } catch { /* 音が出なくても開封は続行 */ }
+}
+
+// カードの厚みを感じさせる、短いスライド音と角の軽い打音。
+function packCardSlideSound() {
+  if (packReducedMotion()) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    packAudioCtx = packAudioCtx || new AC();
+    const ctx = packAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime;
+    const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.11), ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1700, now);
+    filter.frequency.exponentialRampToValueAtTime(850, now + 0.11);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.026, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.12);
+
+    const tick = ctx.createOscillator();
+    tick.type = 'triangle';
+    tick.frequency.setValueAtTime(620, now + 0.075);
+    const tickGain = ctx.createGain();
+    tickGain.gain.setValueAtTime(0.0001, now + 0.075);
+    tickGain.gain.exponentialRampToValueAtTime(0.016, now + 0.082);
+    tickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+    tick.connect(tickGain).connect(ctx.destination);
+    tick.start(now + 0.075);
+    tick.stop(now + 0.14);
+  } catch { /* 音が出なくても開封は続行 */ }
+}
+
+// レア排出だけに鳴る、控えめで短い二音のチャイム。
+function packRareChime() {
+  if (packReducedMotion()) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    packAudioCtx = packAudioCtx || new AC();
+    const ctx = packAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime;
+    [880, 1320].forEach((hz, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = hz;
+      const start = now + i * 0.075;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(i ? 0.035 : 0.025, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.29);
+    });
   } catch { /* 音が出なくても開封は続行 */ }
 }
 
@@ -657,8 +739,10 @@ function revealPackCard() {
   if (!packFlow.faceUp) {
     packFlow.faceUp = true;
     packFlow.justFlipped = true;
-    packFlow.lockUntil = Date.now() + (reduced ? 0 : 540);
-    if (isPackRare(CARD_MAP[packFlow.ids[packFlow.index]])) packVibrate([12, 40, 12]);
+    packFlow.lockUntil = Date.now() + (reduced ? 0 : 620);
+    packCardSlideSound();
+    packVibrate(isPackRare(CARD_MAP[packFlow.ids[packFlow.index]]) ? [18, 35, 26] : 8);
+    if (isPackRare(CARD_MAP[packFlow.ids[packFlow.index]])) packRareChime();
   } else if (packFlow.index < 4) {
     const advance = () => {
       packFlow.leaving = false;
